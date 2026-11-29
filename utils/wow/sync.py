@@ -100,7 +100,8 @@ def make_target_regex(target_folders: Sequence[str]) -> re.Pattern:
 def find_command(root: str, depths: Sequence[int], target_folders: Sequence[str]) -> List[str]:
     """Use one bounded traversal, with a name predicate evaluated by find."""
     cmd = [
-        "find", root,
+        # "find", root,
+        "find", "-H", root,
         "-mindepth", str(min(depths)),
         "-maxdepth", str(max(depths)),
         "-type", "d",
