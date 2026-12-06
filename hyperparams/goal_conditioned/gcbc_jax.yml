@@ -1,0 +1,443 @@
+# GCBC from attached OGBench commit 6eda27402c69681cfe584cc9f3a3fe2a24ec9163.
+# Agent defaults: impls/agents/gcbc.py; environment overrides: impls/hyperparameters.sh.
+# User-style evaluation, checkpointing, CLI and singletask aliases.
+# All official GCBC commands use future actor goals (including stitch/explore).
+
+_ogbench_common: &ogbench_common
+  max_timesteps: 1000000
+  eval_freq: 100000
+  log_every: 5000
+  checkpoint_freq: 25000
+  batch_size: 1024
+  normalize_states: false
+  normalize_reward: false
+  action_clip_eps: null
+  frame_stack: null
+  p_aug: 0.0
+  preprocess_frame_stack: false
+  lr: 3.0e-4
+  actor_learning_rate: 3.0e-4
+  critic_learning_rate: 3.0e-4  # Ignored compatibility field; no critic.
+  hidden_dim: 512
+  actor_n_hiddens: 3
+  actor_hidden_dims: [512, 512, 512]
+  actor_layer_norm: false
+  actor_ln: false
+  discount: 0.99
+  const_std: true
+  discrete: false
+  encoder: null
+  dataset_class: GCDataset
+  # Unused value goal fields are retained to match the official sampler.
+  value_p_curgoal: 0.0
+  value_p_trajgoal: 1.0
+  value_p_randomgoal: 0.0
+  value_geom_sample: false
+  actor_p_curgoal: 0.0
+  actor_p_trajgoal: 1.0
+  actor_p_randomgoal: 0.0
+  actor_geom_sample: false
+  gc_negative: true
+  n_episodes: 50
+  eval_seed: 42
+  eval_task_id: null
+  eval_temperature: 0.0
+  eval_gaussian: null
+  eval_on_cpu: true
+  eval_singletask_env: false
+  eval_at_first_step: true
+  save_best_model: true
+  save_final_model: true
+
+_ogbench_visual_common: &ogbench_visual_common
+  <<: *ogbench_common
+  max_timesteps: 500000
+  batch_size: 256
+  encoder: impala_small
+
+# Official goal-conditioned environments.
+
+pointmaze-medium-navigate-v0: &pointmaze_medium_navigate
+  <<: *ogbench_common
+
+pointmaze-large-navigate-v0: &pointmaze_large_navigate
+  <<: *ogbench_common
+
+pointmaze-giant-navigate-v0: &pointmaze_giant_navigate
+  <<: *ogbench_common
+
+pointmaze-teleport-navigate-v0: &pointmaze_teleport_navigate
+  <<: *ogbench_common
+
+pointmaze-medium-stitch-v0: &pointmaze_medium_stitch
+  <<: *ogbench_common
+
+pointmaze-large-stitch-v0: &pointmaze_large_stitch
+  <<: *ogbench_common
+
+pointmaze-giant-stitch-v0: &pointmaze_giant_stitch
+  <<: *ogbench_common
+
+pointmaze-teleport-stitch-v0: &pointmaze_teleport_stitch
+  <<: *ogbench_common
+
+antmaze-medium-navigate-v0: &antmaze_medium_navigate
+  <<: *ogbench_common
+
+antmaze-large-navigate-v0: &antmaze_large_navigate
+  <<: *ogbench_common
+
+antmaze-giant-navigate-v0: &antmaze_giant_navigate
+  <<: *ogbench_common
+
+antmaze-teleport-navigate-v0: &antmaze_teleport_navigate
+  <<: *ogbench_common
+
+antmaze-medium-stitch-v0: &antmaze_medium_stitch
+  <<: *ogbench_common
+
+antmaze-large-stitch-v0: &antmaze_large_stitch
+  <<: *ogbench_common
+
+antmaze-giant-stitch-v0: &antmaze_giant_stitch
+  <<: *ogbench_common
+
+antmaze-teleport-stitch-v0: &antmaze_teleport_stitch
+  <<: *ogbench_common
+
+antmaze-medium-explore-v0: &antmaze_medium_explore
+  <<: *ogbench_common
+
+antmaze-large-explore-v0: &antmaze_large_explore
+  <<: *ogbench_common
+
+antmaze-teleport-explore-v0: &antmaze_teleport_explore
+  <<: *ogbench_common
+
+humanoidmaze-medium-navigate-v0: &humanoidmaze_medium_navigate
+  <<: *ogbench_common
+
+humanoidmaze-large-navigate-v0: &humanoidmaze_large_navigate
+  <<: *ogbench_common
+
+humanoidmaze-giant-navigate-v0: &humanoidmaze_giant_navigate
+  <<: *ogbench_common
+
+humanoidmaze-medium-stitch-v0: &humanoidmaze_medium_stitch
+  <<: *ogbench_common
+
+humanoidmaze-large-stitch-v0: &humanoidmaze_large_stitch
+  <<: *ogbench_common
+
+humanoidmaze-giant-stitch-v0: &humanoidmaze_giant_stitch
+  <<: *ogbench_common
+
+antsoccer-arena-navigate-v0: &antsoccer_arena_navigate
+  <<: *ogbench_common
+
+antsoccer-medium-navigate-v0: &antsoccer_medium_navigate
+  <<: *ogbench_common
+
+antsoccer-arena-stitch-v0: &antsoccer_arena_stitch
+  <<: *ogbench_common
+
+antsoccer-medium-stitch-v0: &antsoccer_medium_stitch
+  <<: *ogbench_common
+
+visual-antmaze-medium-navigate-v0: &visual_antmaze_medium_navigate
+  <<: *ogbench_visual_common
+
+visual-antmaze-large-navigate-v0: &visual_antmaze_large_navigate
+  <<: *ogbench_visual_common
+
+visual-antmaze-giant-navigate-v0: &visual_antmaze_giant_navigate
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-antmaze-teleport-navigate-v0: &visual_antmaze_teleport_navigate
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-antmaze-medium-stitch-v0: &visual_antmaze_medium_stitch
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-antmaze-large-stitch-v0: &visual_antmaze_large_stitch
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-antmaze-giant-stitch-v0: &visual_antmaze_giant_stitch
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-antmaze-teleport-stitch-v0: &visual_antmaze_teleport_stitch
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-antmaze-medium-explore-v0: &visual_antmaze_medium_explore
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-antmaze-large-explore-v0: &visual_antmaze_large_explore
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-antmaze-teleport-explore-v0: &visual_antmaze_teleport_explore
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-humanoidmaze-medium-navigate-v0: &visual_humanoidmaze_medium_navigate
+  <<: *ogbench_visual_common
+
+visual-humanoidmaze-large-navigate-v0: &visual_humanoidmaze_large_navigate
+  <<: *ogbench_visual_common
+
+visual-humanoidmaze-giant-navigate-v0: &visual_humanoidmaze_giant_navigate
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-humanoidmaze-medium-stitch-v0: &visual_humanoidmaze_medium_stitch
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-humanoidmaze-large-stitch-v0: &visual_humanoidmaze_large_stitch
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+visual-humanoidmaze-giant-stitch-v0: &visual_humanoidmaze_giant_stitch
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+
+cube-single-play-v0: &cube_single_play
+  <<: *ogbench_common
+
+cube-double-play-v0: &cube_double_play
+  <<: *ogbench_common
+
+cube-triple-play-v0: &cube_triple_play
+  <<: *ogbench_common
+
+cube-quadruple-play-v0: &cube_quadruple_play
+  <<: *ogbench_common
+
+cube-single-noisy-v0: &cube_single_noisy
+  <<: *ogbench_common
+
+cube-double-noisy-v0: &cube_double_noisy
+  <<: *ogbench_common
+
+cube-triple-noisy-v0: &cube_triple_noisy
+  <<: *ogbench_common
+
+cube-quadruple-noisy-v0: &cube_quadruple_noisy
+  <<: *ogbench_common
+
+scene-play-v0: &scene_play
+  <<: *ogbench_common
+
+scene-noisy-v0: &scene_noisy
+  <<: *ogbench_common
+
+puzzle-3x3-play-v0: &puzzle_3x3_play
+  <<: *ogbench_common
+
+puzzle-4x4-play-v0: &puzzle_4x4_play
+  <<: *ogbench_common
+
+puzzle-4x5-play-v0: &puzzle_4x5_play
+  <<: *ogbench_common
+
+puzzle-4x6-play-v0: &puzzle_4x6_play
+  <<: *ogbench_common
+
+puzzle-3x3-noisy-v0: &puzzle_3x3_noisy
+  <<: *ogbench_common
+
+puzzle-4x4-noisy-v0: &puzzle_4x4_noisy
+  <<: *ogbench_common
+
+puzzle-4x5-noisy-v0: &puzzle_4x5_noisy
+  <<: *ogbench_common
+
+puzzle-4x6-noisy-v0: &puzzle_4x6_noisy
+  <<: *ogbench_common
+
+visual-cube-single-play-v0: &visual_cube_single_play
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-cube-double-play-v0: &visual_cube_double_play
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-cube-triple-play-v0: &visual_cube_triple_play
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-cube-quadruple-play-v0: &visual_cube_quadruple_play
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-cube-single-noisy-v0: &visual_cube_single_noisy
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-cube-double-noisy-v0: &visual_cube_double_noisy
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-cube-triple-noisy-v0: &visual_cube_triple_noisy
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-cube-quadruple-noisy-v0: &visual_cube_quadruple_noisy
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-scene-play-v0: &visual_scene_play
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-scene-noisy-v0: &visual_scene_noisy
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-puzzle-3x3-play-v0: &visual_puzzle_3x3_play
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-puzzle-4x4-play-v0: &visual_puzzle_4x4_play
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-puzzle-4x5-play-v0: &visual_puzzle_4x5_play
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-puzzle-4x6-play-v0: &visual_puzzle_4x6_play
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-puzzle-3x3-noisy-v0: &visual_puzzle_3x3_noisy
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-puzzle-4x4-noisy-v0: &visual_puzzle_4x4_noisy
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-puzzle-4x5-noisy-v0: &visual_puzzle_4x5_noisy
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+visual-puzzle-4x6-noisy-v0: &visual_puzzle_4x6_noisy
+  <<: *ogbench_visual_common
+  eval_on_cpu: false
+  p_aug: 0.5
+
+powderworld-easy-play-v0: &powderworld_easy_play
+  <<: *ogbench_visual_common
+  eval_temperature: 0.3
+  eval_on_cpu: false
+  discrete: true
+
+powderworld-medium-play-v0: &powderworld_medium_play
+  <<: *ogbench_visual_common
+  eval_temperature: 0.3
+  eval_on_cpu: false
+  discrete: true
+
+powderworld-hard-play-v0: &powderworld_hard_play
+  <<: *ogbench_visual_common
+  eval_temperature: 0.3
+  eval_on_cpu: false
+  discrete: true
+
+# User singletask environment aliases (GC data; task-limited evaluation).
+antmaze-large-navigate-singletask-v0: { <<: *antmaze_large_navigate }
+antmaze-large-navigate-singletask-task1-v0: { <<: *antmaze_large_navigate }
+antmaze-large-navigate-singletask-task2-v0: { <<: *antmaze_large_navigate }
+antmaze-large-navigate-singletask-task3-v0: { <<: *antmaze_large_navigate }
+antmaze-large-navigate-singletask-task4-v0: { <<: *antmaze_large_navigate }
+antmaze-large-navigate-singletask-task5-v0: { <<: *antmaze_large_navigate }
+antmaze-giant-navigate-singletask-v0: { <<: *antmaze_giant_navigate }
+antmaze-giant-navigate-singletask-task1-v0: { <<: *antmaze_giant_navigate }
+antmaze-giant-navigate-singletask-task2-v0: { <<: *antmaze_giant_navigate }
+antmaze-giant-navigate-singletask-task3-v0: { <<: *antmaze_giant_navigate }
+antmaze-giant-navigate-singletask-task4-v0: { <<: *antmaze_giant_navigate }
+antmaze-giant-navigate-singletask-task5-v0: { <<: *antmaze_giant_navigate }
+humanoidmaze-medium-navigate-singletask-v0: { <<: *humanoidmaze_medium_navigate }
+humanoidmaze-medium-navigate-singletask-task1-v0: { <<: *humanoidmaze_medium_navigate }
+humanoidmaze-medium-navigate-singletask-task2-v0: { <<: *humanoidmaze_medium_navigate }
+humanoidmaze-medium-navigate-singletask-task3-v0: { <<: *humanoidmaze_medium_navigate }
+humanoidmaze-medium-navigate-singletask-task4-v0: { <<: *humanoidmaze_medium_navigate }
+humanoidmaze-medium-navigate-singletask-task5-v0: { <<: *humanoidmaze_medium_navigate }
+humanoidmaze-large-navigate-singletask-v0: { <<: *humanoidmaze_large_navigate }
+humanoidmaze-large-navigate-singletask-task1-v0: { <<: *humanoidmaze_large_navigate }
+humanoidmaze-large-navigate-singletask-task2-v0: { <<: *humanoidmaze_large_navigate }
+humanoidmaze-large-navigate-singletask-task3-v0: { <<: *humanoidmaze_large_navigate }
+humanoidmaze-large-navigate-singletask-task4-v0: { <<: *humanoidmaze_large_navigate }
+humanoidmaze-large-navigate-singletask-task5-v0: { <<: *humanoidmaze_large_navigate }
+antsoccer-arena-navigate-singletask-v0: { <<: *antsoccer_arena_navigate }
+antsoccer-arena-navigate-singletask-task1-v0: { <<: *antsoccer_arena_navigate }
+antsoccer-arena-navigate-singletask-task2-v0: { <<: *antsoccer_arena_navigate }
+antsoccer-arena-navigate-singletask-task3-v0: { <<: *antsoccer_arena_navigate }
+antsoccer-arena-navigate-singletask-task4-v0: { <<: *antsoccer_arena_navigate }
+antsoccer-arena-navigate-singletask-task5-v0: { <<: *antsoccer_arena_navigate }
+cube-single-play-singletask-v0: { <<: *cube_single_play }
+cube-single-play-singletask-task1-v0: { <<: *cube_single_play }
+cube-single-play-singletask-task2-v0: { <<: *cube_single_play }
+cube-single-play-singletask-task3-v0: { <<: *cube_single_play }
+cube-single-play-singletask-task4-v0: { <<: *cube_single_play }
+cube-single-play-singletask-task5-v0: { <<: *cube_single_play }
+cube-double-play-singletask-v0: { <<: *cube_double_play }
+cube-double-play-singletask-task1-v0: { <<: *cube_double_play }
+cube-double-play-singletask-task2-v0: { <<: *cube_double_play }
+cube-double-play-singletask-task3-v0: { <<: *cube_double_play }
+cube-double-play-singletask-task4-v0: { <<: *cube_double_play }
+cube-double-play-singletask-task5-v0: { <<: *cube_double_play }
+scene-play-singletask-v0: { <<: *scene_play }
+scene-play-singletask-task1-v0: { <<: *scene_play }
+scene-play-singletask-task2-v0: { <<: *scene_play }
+scene-play-singletask-task3-v0: { <<: *scene_play }
+scene-play-singletask-task4-v0: { <<: *scene_play }
+scene-play-singletask-task5-v0: { <<: *scene_play }
+puzzle-3x3-play-singletask-v0: { <<: *puzzle_3x3_play }
+puzzle-3x3-play-singletask-task1-v0: { <<: *puzzle_3x3_play }
+puzzle-3x3-play-singletask-task2-v0: { <<: *puzzle_3x3_play }
+puzzle-3x3-play-singletask-task3-v0: { <<: *puzzle_3x3_play }
+puzzle-3x3-play-singletask-task4-v0: { <<: *puzzle_3x3_play }
+puzzle-3x3-play-singletask-task5-v0: { <<: *puzzle_3x3_play }
+puzzle-4x4-play-singletask-v0: { <<: *puzzle_4x4_play }
+puzzle-4x4-play-singletask-task1-v0: { <<: *puzzle_4x4_play }
+puzzle-4x4-play-singletask-task2-v0: { <<: *puzzle_4x4_play }
+puzzle-4x4-play-singletask-task3-v0: { <<: *puzzle_4x4_play }
+puzzle-4x4-play-singletask-task4-v0: { <<: *puzzle_4x4_play }
+puzzle-4x4-play-singletask-task5-v0: { <<: *puzzle_4x4_play }
+visual-cube-single-play-singletask-v0: { <<: *visual_cube_single_play }
+visual-cube-single-play-singletask-task1-v0: { <<: *visual_cube_single_play }
+visual-cube-double-play-singletask-v0: { <<: *visual_cube_double_play }
+visual-cube-double-play-singletask-task1-v0: { <<: *visual_cube_double_play }
+visual-scene-play-singletask-v0: { <<: *visual_scene_play }
+visual-scene-play-singletask-task1-v0: { <<: *visual_scene_play }
+visual-puzzle-3x3-play-singletask-v0: { <<: *visual_puzzle_3x3_play }
+visual-puzzle-3x3-play-singletask-task1-v0: { <<: *visual_puzzle_3x3_play }
+visual-puzzle-4x4-play-singletask-v0: { <<: *visual_puzzle_4x4_play }
+visual-puzzle-4x4-play-singletask-task1-v0: { <<: *visual_puzzle_4x4_play }
