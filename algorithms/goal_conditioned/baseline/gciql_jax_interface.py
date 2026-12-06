@@ -158,10 +158,12 @@ class TrainConfig:
     actor_ln: bool = False       # Alias for actor_layer_norm.
     discount: float = 0.99
     tau: float = 0.005
-    num_critics: int = 2
+    num_critics: int = 2  # Number of Q heads (official GC-IQL: 2); V remains single.
     expectile: float = 0.9
-    actor_loss: str = "ddpgbc"  # Official alternatives: awr, ddpgbc.
-    alpha: float = 0.3     # AWR inverse temperature or DDPG+BC coefficient, NOT FQL alpha.
+    actor_loss: str = "ddpgbc"  # awr, ddpgbc (official), both (dual-actor extension).
+    alpha: float = 0.3     # Legacy single-mode alpha; DDPG+BC fallback in both mode.
+    awr_alpha: Optional[float] = None  # Both mode defaults to 3.0; single AWR falls back to alpha.
+    ddpgbc_alpha: Optional[float] = None  # Falls back to the existing environment-specific alpha.
     const_std: bool = True  # Unit std; False learns a state-independent log_std.
     encoder: Optional[str] = None
     discrete: bool = False
@@ -229,12 +231,31 @@ def resolve_algorithm_defaults(config: TrainConfig) -> None:
         config.actor_layer_norm = bool(config.actor_ln)
     if config.lr is None:
         config.lr = float(config.actor_learning_rate)
+    if config.actor_loss == "both":
+        if config.awr_alpha is None:
+            config.awr_alpha = 3.0
+        if config.ddpgbc_alpha is None:
+            config.ddpgbc_alpha = float(config.alpha)
 
 
 def refresh_algorithm_names(config: TrainConfig) -> None:
     config.project = "ORL-SMOOTH"
     config.group = f"{ALGORITHM_NAME}-JAX"
     config.name = f"{ALGORITHM_NAME}-JAX-{config.env}"
+    if config.actor_loss == "both":
+        # Keep dual-actor runs separate from legacy single-actor checkpoints.
+        config.group += "-both"
+        config.name += "-both"
+
+
+def validate_num_critics(num_critics) -> int:
+    if (
+        not isinstance(num_critics, (int, np.integer))
+        or isinstance(num_critics, (bool, np.bool_))
+        or num_critics < 1
+    ):
+        raise ValueError("num_critics must be a positive integer.")
+    return int(num_critics)
 
 
 def validate_config(config: TrainConfig) -> None:
@@ -248,10 +269,12 @@ def validate_config(config: TrainConfig) -> None:
     assert config.checkpoint_freq > 0
     assert 0.0 <= config.discount <= 1.0
     assert 0.0 <= config.tau <= 1.0
-    assert config.num_critics == 2, "Official GC-IQL uses exactly two critics."
+    validate_num_critics(config.num_critics)
     assert 0.0 < config.expectile < 1.0
-    assert config.actor_loss in ("awr", "ddpgbc")
+    assert config.actor_loss in ("awr", "ddpgbc", "both")
     assert np.isfinite(config.alpha) and config.alpha >= 0.0
+    for alpha in (config.awr_alpha, config.ddpgbc_alpha):
+        assert alpha is None or (np.isfinite(alpha) and alpha >= 0.0)
     lr = config.lr if config.lr is not None else config.actor_learning_rate
     assert np.isfinite(lr) and lr > 0.0
     for dims, count in ((config.actor_hidden_dims, config.actor_n_hiddens),
@@ -269,7 +292,8 @@ def validate_config(config: TrainConfig) -> None:
         assert all(np.isfinite(p) and 0 <= p <= 1 for p in probs) and np.isclose(sum(probs), 1.0)
     if config.value_geom_sample or config.actor_geom_sample:
         assert config.discount < 1.0, "Geometric goal sampling requires discount < 1."
-    assert not config.discrete or config.actor_loss == "awr", "Discrete GC-IQL requires AWR."
+    if config.discrete and config.actor_loss != "awr":
+        raise ValueError("Discrete GC-IQL supports only actor_loss='awr'; both requires continuous actions.")
     assert not config.discrete or config.action_clip_eps is None, "Do not clip discrete actions."
     assert not (config.actor_layer_norm if config.actor_layer_norm is not None else config.actor_ln), (
         "Official GCActor does not use actor layer normalization."
@@ -891,9 +915,12 @@ def supply_rng(f, rng=jax.random.PRNGKey(0)):
     return wrapped
 
 
-def evaluate(agent, env, task_id, num_eval_episodes=50, eval_temperature=0.0, eval_gaussian=None):
+def evaluate(agent, env, task_id, num_eval_episodes=50, eval_temperature=0.0, eval_gaussian=None, actor_mode=None):
     """Official evaluation policy/goal protocol, with user-style episode statistics."""
-    actor_fn = supply_rng(agent.sample_actions, rng=jax.random.PRNGKey(np.random.randint(0, 2**32)))
+    sample_actions = agent.sample_actions
+    if actor_mode is not None:
+        sample_actions = partial(sample_actions, actor_mode=actor_mode)
+    actor_fn = supply_rng(sample_actions, rng=jax.random.PRNGKey(np.random.randint(0, 2**32)))
     stats = collections.defaultdict(list)
     returns, successes = [], []
     for _ in trange(num_eval_episodes, desc=f"Eval task {task_id}", leave=False):
@@ -921,8 +948,10 @@ def evaluate(agent, env, task_id, num_eval_episodes=50, eval_temperature=0.0, ev
     return averaged, np.asarray(returns), np.asarray(successes)
 
 
-def evaluate_tasks(agent, env, config, task_ids):
-    """Mean of task successes (equal episodes per task), plus existing eval log keys."""
+def evaluate_tasks(agent, env, config, task_ids, actor_mode=None):
+    """Evaluate one actor, or both actors when no explicit mode is selected."""
+    if config.actor_loss == "both" and actor_mode is None:
+        return evaluate_both_actors(agent, env, config, task_ids)
     eval_agent = jax.device_put(agent, device=jax.devices("cpu")[0]) if config.eval_on_cpu else agent
     task_infos = env.unwrapped.task_infos if hasattr(env.unwrapped, "task_infos") else env.task_infos
     # With a fixed evaluation seed, isolate the evaluation's NumPy/Python RNG usage.
@@ -937,7 +966,7 @@ def evaluate_tasks(agent, env, config, task_ids):
             env.reset(seed=config.eval_seed)
         for task_id in task_ids:
             info, ret, suc = evaluate(eval_agent, env, task_id, config.n_episodes,
-                                      config.eval_temperature, config.eval_gaussian)
+                                      config.eval_temperature, config.eval_gaussian, actor_mode=actor_mode)
             task_name = task_infos[task_id - 1]["task_name"]
             metrics[f"eval/task{task_id}/success_rate"] = float(suc.mean())
             metrics[f"eval/task{task_id}/success_std"] = float(suc.std())
@@ -963,6 +992,44 @@ def evaluate_tasks(agent, env, config, task_ids):
         "evaluation/overall_success": float(np.mean([d["success"] for d in task_stats])),
     })
     return metrics
+
+
+def evaluate_both_actors(agent, env, config, task_ids):
+    """Evaluate each policy on the same tasks, independently of the other policy.
+
+    With a fixed eval_seed both evaluations reset to that seed. With eval_seed=None,
+    replay the starting NumPy/Python RNG state for AWR and preserve the state after
+    the primary DDPG+BC rollout; the environment's own RNG need not be identical.
+    The unqualified legacy metrics always refer to DDPG+BC, not an average of actors.
+    """
+    np_before, py_before = np.random.get_state(), random.getstate()
+    primary = evaluate_tasks(agent, env, config, task_ids, actor_mode="ddpgbc")
+    np_after, py_after = np.random.get_state(), random.getstate()
+    try:
+        if config.eval_seed is None:
+            np.random.set_state(np_before)
+            random.setstate(py_before)
+        secondary = evaluate_tasks(agent, env, config, task_ids, actor_mode="awr")
+    finally:
+        np.random.set_state(np_after)
+        random.setstate(py_after)
+
+    metrics = dict(primary)
+    for mode, actor_metrics in (("ddpgbc", primary), ("awr", secondary)):
+        for key, value in actor_metrics.items():
+            prefix, sep, suffix = key.partition("/")
+            if sep:
+                metrics[f"{prefix}/{mode}/{suffix}"] = value
+    return metrics
+
+
+def actor_eval_metric(eval_log, actor_mode):
+    """Same success-first best-model criterion, for a specific actor."""
+    for key in ("success_rate", "d4rl_normalized_score_mean", "reward_mean"):
+        value = float(eval_log.get(f"eval/{actor_mode}/{key}", np.nan))
+        if np.isfinite(value):
+            return value
+    return -np.inf
 
 
 # -----------------------------------------------------------------------------
@@ -1227,17 +1294,20 @@ class GCValue(nn.Module):
         layer_norm: Whether to apply layer normalization.
         ensemble: Whether to ensemble the value function.
         gc_encoder: Optional GCEncoder module to encode the inputs.
+        num_critics: Number of heads if ensemble=True (including a leading axis for N=1).
     """
 
     hidden_dims: Sequence[int]
     layer_norm: bool = True
     ensemble: bool = True
     gc_encoder: nn.Module = None
+    num_critics: int = 2
 
     def setup(self):
         mlp_module = MLP
         if self.ensemble:
-            mlp_module = ensemblize(mlp_module, 2)
+            # Preserve the original GC-IQL encoder sharing and vmap layout.
+            mlp_module = ensemblize(mlp_module, self.num_critics)
         value_net = mlp_module((*self.hidden_dims, 1), activate_final=False, layer_norm=self.layer_norm)
 
         self.value_net = value_net
@@ -1413,7 +1483,10 @@ encoder_modules = {
 class GCIQLAgent(flax.struct.PyTreeNode):
     """Goal-conditioned implicit Q-learning (GCIQL) agent.
 
-    This implementation supports both AWR (actor_loss='awr') and DDPG+BC (actor_loss='ddpgbc') for the actor loss.
+    Supports the official AWR and DDPG+BC modes, plus actor_loss='both' for
+    two independent policies trained against the same N critics and single V.
+    In both mode, 'actor' retains the original DDPG+BC parameter subtree and
+    'actor_awr' is the additional AWR parameter subtree.
     """
 
     rng: Any
@@ -1428,8 +1501,8 @@ class GCIQLAgent(flax.struct.PyTreeNode):
 
     def value_loss(self, batch, grad_params):
         """Compute the IQL value loss."""
-        q1, q2 = self.network.select('target_critic')(batch['observations'], batch['value_goals'], batch['actions'])
-        q = jnp.minimum(q1, q2)
+        qs = self.network.select('target_critic')(batch['observations'], batch['value_goals'], batch['actions'])
+        q = jnp.min(qs, axis=0)
         v = self.network.select('value')(batch['observations'], batch['value_goals'], params=grad_params)
         value_loss = self.expectile_loss(q - v, q - v, self.config['expectile']).mean()
 
@@ -1445,10 +1518,11 @@ class GCIQLAgent(flax.struct.PyTreeNode):
         next_v = self.network.select('value')(batch['next_observations'], batch['value_goals'])
         q = batch['rewards'] + self.config['discount'] * batch['masks'] * next_v
 
-        q1, q2 = self.network.select('critic')(
+        qs = self.network.select('critic')(
             batch['observations'], batch['value_goals'], batch['actions'], params=grad_params
         )
-        critic_loss = ((q1 - q) ** 2 + (q2 - q) ** 2).mean()
+        # Sum over critics, then average over the batch, as in the original N=2 loss.
+        critic_loss = jnp.sum((qs - q[None, ...]) ** 2, axis=0).mean()
 
         return critic_loss, {
             'critic_loss': critic_loss,
@@ -1457,19 +1531,48 @@ class GCIQLAgent(flax.struct.PyTreeNode):
             'q_min': q.min(),
         }
 
-    def actor_loss(self, batch, grad_params, rng=None):
-        """Compute the actor loss (AWR or DDPG+BC)."""
-        if self.config['actor_loss'] == 'awr':
+    def actor_module_name(self, actor_mode=None):
+        """Resolve a policy name; the legacy/default actor is DDPG+BC in both mode."""
+        mode = self.config['actor_loss']
+        if actor_mode is None:
+            return 'actor'
+        if actor_mode not in ('awr', 'ddpgbc'):
+            raise ValueError(f'Unknown actor mode: {actor_mode}')
+        if mode == 'both':
+            return 'actor_awr' if actor_mode == 'awr' else 'actor'
+        if mode != actor_mode:
+            raise ValueError(f'Actor {actor_mode} is not available in {mode} mode.')
+        return 'actor'
+
+    def actor_loss(self, batch, grad_params, rng=None, actor_mode=None):
+        """Compute one official actor objective, or sum both independent objectives."""
+        mode = self.config['actor_loss'] if actor_mode is None else actor_mode
+        if mode == 'both':
+            if self.config['actor_loss'] != 'both':
+                raise ValueError('Both actor losses require actor_loss=both.')
+            # AWR is deterministic; use the original actor RNG for DDPG+BC.
+            awr_loss, awr_info = self.actor_loss(batch, grad_params, rng, actor_mode='awr')
+            ddpgbc_loss, ddpgbc_info = self.actor_loss(batch, grad_params, rng, actor_mode='ddpgbc')
+            info = {f'awr/{k}': v for k, v in awr_info.items()}
+            info.update({f'ddpgbc/{k}': v for k, v in ddpgbc_info.items()})
+            return awr_loss + ddpgbc_loss, info
+
+        actor_name = self.actor_module_name(mode)
+        alpha = self.config.get(f'{mode}_alpha')
+        if alpha is None:
+            alpha = 3.0 if mode == 'awr' and self.config['actor_loss'] == 'both' else self.config['alpha']
+
+        if mode == 'awr':
             # AWR loss.
             v = self.network.select('value')(batch['observations'], batch['actor_goals'])
-            q1, q2 = self.network.select('critic')(batch['observations'], batch['actor_goals'], batch['actions'])
-            q = jnp.minimum(q1, q2)
+            qs = self.network.select('critic')(batch['observations'], batch['actor_goals'], batch['actions'])
+            q = jnp.min(qs, axis=0)
             adv = q - v
 
-            exp_a = jnp.exp(adv * self.config['alpha'])
+            exp_a = jnp.exp(adv * alpha)
             exp_a = jnp.minimum(exp_a, 100.0)
 
-            dist = self.network.select('actor')(batch['observations'], batch['actor_goals'], params=grad_params)
+            dist = self.network.select(actor_name)(batch['observations'], batch['actor_goals'], params=grad_params)
             log_prob = dist.log_prob(batch['actions'])
 
             actor_loss = -(exp_a * log_prob).mean()
@@ -1488,23 +1591,23 @@ class GCIQLAgent(flax.struct.PyTreeNode):
                 )
 
             return actor_loss, actor_info
-        elif self.config['actor_loss'] == 'ddpgbc':
+        elif mode == 'ddpgbc':
             # DDPG+BC loss.
             assert not self.config['discrete']
 
-            dist = self.network.select('actor')(batch['observations'], batch['actor_goals'], params=grad_params)
+            dist = self.network.select(actor_name)(batch['observations'], batch['actor_goals'], params=grad_params)
             if self.config['const_std']:
                 q_actions = jnp.clip(dist.mode(), -1, 1)
             else:
                 q_actions = jnp.clip(dist.sample(seed=rng), -1, 1)
-            q1, q2 = self.network.select('critic')(batch['observations'], batch['actor_goals'], q_actions)
-            q = jnp.minimum(q1, q2)
+            qs = self.network.select('critic')(batch['observations'], batch['actor_goals'], q_actions)
+            q = jnp.min(qs, axis=0)
 
             # Normalize Q values by the absolute mean to make the loss scale invariant.
             q_loss = -q.mean() / jax.lax.stop_gradient(jnp.abs(q).mean() + 1e-6)
             log_prob = dist.log_prob(batch['actions'])
 
-            bc_loss = -(self.config['alpha'] * log_prob).mean()
+            bc_loss = -(alpha * log_prob).mean()
 
             actor_loss = q_loss + bc_loss
 
@@ -1569,16 +1672,17 @@ class GCIQLAgent(flax.struct.PyTreeNode):
 
         return self.replace(network=new_network, rng=new_rng), info
 
-    @jax.jit
+    @partial(jax.jit, static_argnames=('actor_mode',))
     def sample_actions(
         self,
         observations,
         goals=None,
         seed=None,
         temperature=1.0,
+        actor_mode=None,
     ):
-        """Sample actions from the actor."""
-        dist = self.network.select('actor')(observations, goals, temperature=temperature)
+        """Sample one policy; pass actor_mode='awr' for the extra policy in both mode."""
+        dist = self.network.select(self.actor_module_name(actor_mode))(observations, goals, temperature=temperature)
         actions = dist.sample(seed=seed)
         if not self.config['discrete']:
             actions = jnp.clip(actions, -1, 1)
@@ -1600,6 +1704,9 @@ class GCIQLAgent(flax.struct.PyTreeNode):
             ex_actions: Example batch of actions. In discrete-action MDPs, this should contain the maximum action value.
             config: Configuration dictionary.
         """
+        if config['actor_loss'] == 'both' and config['discrete']:
+            raise ValueError("Both actor modes require continuous actions; use actor_loss='awr' for discrete actions.")
+        num_critics = validate_num_critics(config.get('num_critics', 2))
         rng = jax.random.PRNGKey(seed)
         rng, init_rng = jax.random.split(rng, 2)
 
@@ -1630,6 +1737,7 @@ class GCIQLAgent(flax.struct.PyTreeNode):
                 hidden_dims=config['value_hidden_dims'],
                 layer_norm=config['layer_norm'],
                 ensemble=True,
+                num_critics=num_critics,
                 gc_encoder=encoders.get('critic'),
                 action_dim=action_dim,
             )
@@ -1638,6 +1746,7 @@ class GCIQLAgent(flax.struct.PyTreeNode):
                 hidden_dims=config['value_hidden_dims'],
                 layer_norm=config['layer_norm'],
                 ensemble=True,
+                num_critics=num_critics,
                 gc_encoder=encoders.get('critic'),
             )
 
@@ -1669,6 +1778,13 @@ class GCIQLAgent(flax.struct.PyTreeNode):
         network_tx = optax.adam(learning_rate=config['lr'])
         params = unfreeze(network_def.init(init_rng, **network_args)['params'])
         params['modules_target_critic'] = copy.deepcopy(params['modules_critic'])
+        # Initialize the original network first, preserving Q/V/actor initialization.
+        # Both actors have the same architecture, so the extra actor starts at the
+        # same weights but has its own module, parameter subtree and Adam moments.
+        # Deep-copying the actor definition also separates visual encoders.
+        if config['actor_loss'] == 'both':
+            network_def = ModuleDict({**networks, 'actor_awr': copy.deepcopy(actor_def)})
+            params['modules_actor_awr'] = copy.deepcopy(params['modules_actor'])
         # Same target initialization and zero Adam moments as the original.
         network = GCIQLTrainState.create(network_def, freeze(params), tx=network_tx)
 
@@ -1681,7 +1797,7 @@ class GCIQLAgent(flax.struct.PyTreeNode):
 
 
 def config_to_agent_config(config: TrainConfig) -> Dict[str, Any]:
-    return dict(
+    agent_config = dict(
         agent_name="gciql",
         lr=float(config.lr if config.lr is not None else config.actor_learning_rate),
         batch_size=int(config.batch_size),
@@ -1690,6 +1806,7 @@ def config_to_agent_config(config: TrainConfig) -> Dict[str, Any]:
         layer_norm=bool(config.layer_norm if config.layer_norm is not None else config.critic_ln),
         discount=float(config.discount),
         tau=float(config.tau),
+        num_critics=validate_num_critics(config.num_critics),
         expectile=float(config.expectile),
         actor_loss=config.actor_loss,
         alpha=float(config.alpha),
@@ -1709,6 +1826,12 @@ def config_to_agent_config(config: TrainConfig) -> Dict[str, Any]:
         p_aug=config.p_aug,
         frame_stack=config.frame_stack,
     )
+    # Retain the original agent config for unchanged single-mode runs.
+    if config.actor_loss == "both" or config.awr_alpha is not None:
+        agent_config["awr_alpha"] = float(config.awr_alpha if config.awr_alpha is not None else 3.0)
+    if config.actor_loss == "both" or config.ddpgbc_alpha is not None:
+        agent_config["ddpgbc_alpha"] = float(config.ddpgbc_alpha if config.ddpgbc_alpha is not None else config.alpha)
+    return agent_config
 
 
 def make_checkpoint_payload(agent: GCIQLAgent, config: TrainConfig) -> Dict[str, Any]:
@@ -1727,10 +1850,20 @@ def save_checkpoint(checkpoint_path, agent: GCIQLAgent, config: TrainConfig, log
             print(f"Warning: local checkpoint saved, but W&B upload failed: {exc}")
 
 
+def restore_agent_state(agent: GCIQLAgent, state) -> GCIQLAgent:
+    """Do not silently restore a checkpoint with a different ensemble size."""
+    restored = serialization.from_state_dict(agent, state)
+    expected, expected_tree = jax.tree_util.tree_flatten(agent.network.params)
+    actual, actual_tree = jax.tree_util.tree_flatten(restored.network.params)
+    if expected_tree != actual_tree or any(np.shape(a) != np.shape(b) for a, b in zip(expected, actual)):
+        raise ValueError("Checkpoint parameter shapes do not match GC-IQL. Check num_critics and network configuration.")
+    return restored
+
+
 def load_checkpoint(agent: GCIQLAgent, checkpoint_path: Union[str, Path]) -> GCIQLAgent:
     checkpoint = load_pickle(checkpoint_path)
     state = checkpoint["agent"] if isinstance(checkpoint, dict) and "agent" in checkpoint else checkpoint
-    return serialization.from_state_dict(agent, state)
+    return restore_agent_state(agent, state)
 
 
 def resolve_checkpoint_path(load_model: Union[str, Path], run_name: Optional[str] = None, seed: Optional[int] = None) -> Tuple[Path, Path]:
@@ -1817,8 +1950,11 @@ def _train_impl(config: TrainConfig):
         val_dataset = GCDataset(val_dataset, agent_config, preprocess_frame_stack=config.preprocess_frame_stack)
     print("---------------------------------------")
     print(f"Training {ALGORITHM_NAME}-JAX, Env: {config.env}, Seed: {config.seed}")
+    print(f"Critics: {config.num_critics}; value networks: 1; Q aggregation: min")
     print(f"Goal-conditioned dataset: {gc_env_name}; evaluation task IDs: {task_ids}")
     print(f"Evaluation protocol: {'single-task' if config.eval_singletask_env else 'official goal-conditioned'}")
+    if config.actor_loss == "both":
+        print(f"Dual actors: AWR alpha={agent_config['awr_alpha']}, DDPG+BC alpha={agent_config['ddpgbc_alpha']}")
     print("---------------------------------------")
     set_seed(config.seed)
     example_batch = replay_buffer.sample(1)
@@ -1849,7 +1985,7 @@ def _train_impl(config: TrainConfig):
     def _load_progress_state(payload):
         nonlocal agent, training_timestep
         raw_agent = payload["agent"] if isinstance(payload, dict) and "agent" in payload else payload
-        agent = serialization.from_state_dict(agent, raw_agent)
+        agent = restore_agent_state(agent, raw_agent)
         agent = tree_to_device(agent, jax_device)
         training_timestep = int(payload.get("_training_timestep", 0)) if isinstance(payload, dict) else 0
         if isinstance(payload, dict):
@@ -1906,6 +2042,9 @@ def _train_impl(config: TrainConfig):
 
 
     best_eval_metric_mean = best_eval_metric(eval_logs)
+    # The legacy best checkpoint follows the primary actor. Track AWR separately
+    # from the persisted eval log, so resuming does not reset its best score.
+    best_awr_metric_mean = max((actor_eval_metric(log, "awr") for log in eval_logs), default=-np.inf) if config.actor_loss == "both" else -np.inf
     last_update_info: Dict[str, Any] = {}
     first_time = time.time()
     last_time = time.time()
@@ -1955,6 +2094,12 @@ def _train_impl(config: TrainConfig):
                     f"d4rl_normalized={eval_log['eval/d4rl_normalized_score_mean']:.3f}, "
                     f"success_rate={eval_log['eval/success_rate']:.3f} ± {eval_log['eval/success_std']:.3f}"
                 )
+                if config.actor_loss == "both":
+                    print(
+                        f"DDPG+BC success_rate={eval_log['eval/ddpgbc/success_rate']:.3f} | "
+                        f"AWR success_rate={eval_log['eval/awr/success_rate']:.3f} "
+                        f"({config.n_episodes} episodes per task per actor)"
+                    )
 
                 if config.log_wandb:
                     wandb_eval_log = {
@@ -1980,6 +2125,16 @@ def _train_impl(config: TrainConfig):
                             config=config,
                             log_wandb=config.log_wandb,
                         )
+                    if config.actor_loss == "both":
+                        awr_metric = actor_eval_metric(eval_log, "awr")
+                        if np.isfinite(awr_metric) and awr_metric > best_awr_metric_mean:
+                            best_awr_metric_mean = awr_metric
+                            save_checkpoint(
+                                os.path.join(config.checkpoints_path, "best_checkpoint_awr.pkl"),
+                                agent=agent,
+                                config=config,
+                                log_wandb=config.log_wandb,
+                            )
 
             step_committed = True
             current_timestep = _training_timestep()
