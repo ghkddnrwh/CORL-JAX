@@ -130,7 +130,7 @@ class TrainConfig:
     checkpoints_path: Optional[str] = None
     load_model: str = ""
     mode: str = "train"  # Offline training only, matching the FQL interface.
-    hyperparams_path: Optional[str] = "hyperparams/gcbc_jax.yml"
+    hyperparams_path: Optional[str] = "hyperparams/goal_conditioned/gcbc_jax.yml"
     use_hyperparams: bool = True
     dataset_name: Optional[str] = None
 
@@ -1604,7 +1604,8 @@ def _train_impl(config: TrainConfig):
         return payload
 
     def _final_state():
-        return make_checkpoint_payload(agent=agent, config=config)
+        # complete() also saves this as recoverable progress before final I/O.
+        return _progress_state()
 
     def _load_progress_state(payload):
         nonlocal agent, training_timestep
