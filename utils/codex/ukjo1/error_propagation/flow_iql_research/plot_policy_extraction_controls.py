@@ -9,7 +9,7 @@ import numpy as np
 
 
 def main():
-    root = Path('logs/diagnosis/flow_iql_research_20261026')
+    root = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026')
     identity = json.loads((root/'analysis/late_policy_family_value_identity.json').read_text())
     density = json.loads((root/'analysis/factorized_density_controls/summary.json').read_text())
     policies = [

@@ -1,0 +1,23 @@
+import FEQ.Separation
+#print axioms FEQ.exact_value_fit
+#print axioms FEQ.critic_certificate
+#print axioms FEQ.mse_certificate
+#print axioms FEQ.conditional_fit_floor
+#print axioms FEQ.conditional_residual
+#print axioms FEQ.empirical_root
+#print axioms FEQ.subcritical
+#print axioms FEQ.threshold_positive
+#print axioms FEQ.threshold_negative
+#print axioms FEQ.supercritical_positive
+#print axioms FEQ.supercritical_negative
+#print axioms FEQ.linear_decay
+#print axioms FEQ.permanently_wrong
+#print axioms FEQ.best_of_nine_loss
+#print axioms FEQ.stationary_mass
+#print axioms FEQ.readout_bridge
+#print axioms FEQ.eventually_correct
+#print axioms FEQ.discounted_root_visits
+#print axioms FEQ.normalized_loss_limit
+#print axioms FEQ.normalized_nine
+#print axioms FEQ.matched_separation
+#print axioms FEQ.deployed_return_gap

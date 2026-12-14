@@ -21,7 +21,7 @@ def equal_tree(a, b):
 
 
 def main():
-    out = Path('logs/diagnosis/flow_iql_research_20261026/analysis')
+    out = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026/analysis')
     cfg = control.config_for(control.ENVIRONMENTS[4], discount=.999, width=8)
     initial = control.create(0, jnp.zeros((1, 4)), jnp.zeros((1, 2)), cfg, 'ifql')
     rng = np.random.RandomState(913)

@@ -49,7 +49,7 @@ def fingerprint(job):
 
 
 def main():
-    root = Path('logs/diagnosis/flow_iql_research_20261026')
+    root = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026')
     dataset_dir = Path(ogbench.make_env_and_datasets.__globals__['DEFAULT_DATASET_DIR']).expanduser()
     jobs = []
     for environment in ENVS:

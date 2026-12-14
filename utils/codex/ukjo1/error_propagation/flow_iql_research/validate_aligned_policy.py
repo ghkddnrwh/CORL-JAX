@@ -85,7 +85,7 @@ def main():
         source_sha256={str(p): hashlib.sha256(p.read_bytes()).hexdigest()
                        for p in (Path(aligned.__file__), Path(__file__))},
         scope='Tiny CPU semantics checks; performance and learned-V threshold quality remain unverified. A first stricter comparison found a 2.8e-9 discrepancy; cross-objective compiled paths are checked numerically and are not claimed bitwise identical.')
-    path = Path('logs/diagnosis/flow_iql_research_20261026/analysis/aligned_policy_validation_v1.json')
+    path = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026/analysis/aligned_policy_validation_v1.json')
     path.write_text(json.dumps(result, indent=2)); print(json.dumps(result, indent=2))
 
 

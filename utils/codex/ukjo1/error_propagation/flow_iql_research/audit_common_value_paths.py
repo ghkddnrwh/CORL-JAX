@@ -22,7 +22,7 @@ def compare(a, b):
 
 
 def main():
-    root = Path('logs/diagnosis/flow_iql_research_20261026')
+    root = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026')
     groups = []
     for short, step in (('scene', 800000), ('scene', 900000), ('scene', 1000000), ('pz3', 600000)):
         ids = [f'p1_{short}_ifql_c0_bounded_v2_g999_t90_s0',

@@ -1,0 +1,209 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,xcolor,hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!55!black,urlcolor=blue!55!black,citecolor=blue!55!black}
+\hypersetup{pdftitle={Auxiliary expectile regression can converge to a persistently inferior policy}}
+\newtheorem{theorem}{Theorem}
+\newcommand{\E}{\mathbb E}
+\newcommand{\R}{\mathbb R}
+\newcommand{\FEQ}{\mathrm{FEQ}}
+\newcommand{\Vfit}{\mathrm{V}}
+\newcommand{\gc}{d_{\mathrm c}}
+\newcommand{\ts}{t_d}
+\title{Auxiliary expectile regression can converge to a persistently inferior policy}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+\vspace{-3.5em}
+
+\begin{abstract}
+Can auxiliary value regression produce a lasting policy error when the data cover the MDP, the correct critic and value are realizable, and every regression is solved exactly? We construct a communicating five-state MDP sampled under its stationary behavior distribution. Above an explicit discount threshold, alternating expectile-value and least-squares critic regression has two attracting spurious fixed points. Starting arbitrarily close to the correct critic can give a limiting policy whose return loss grows as the effective horizon \(1/(1-\gamma)\). Direct population and finite-candidate expectile backups recover the correct ranking, as does squared regression on the same finite-candidate scalar label in the same value class. We solve the exact regression map on its entire domain and identify the composition of projections responsible for this separation.
+
+\end{abstract}
+
+\section{The comparison}
+The MDP has a decision state \(o\) and four core states \((g,z)\), with \(g\in\{1,2\}\) and \(z\in\{-1,1\}\). At \(o\), action \(-\) earns \(\Delta=1/10\), action \(+\) earns zero. Both draw a uniform group \(g\) and enter \((g,z)\) with \(z\) equal to the chosen sign. In a core state the action \(a\in\{0,1\}\) earns \(a\). Independently of \(g,z,a\), the next state is \(o\) with probability \(0<\rho<1\) and the same core state otherwise. At \(o\) the behavior chooses signs uniformly. In the core it chooses \(a=1\) with \(p_1=9/10,\ p_2=1/10\).
+
+Replay follows the stationary state-action law of this behavior. All states communicate, every core state has a self-loop and every action has positive probability. The stationary mass of \(o\) is \(\rho/(1+\rho)\) and each core state has mass \(1/[4(1+\rho)]\), by one-step balance. Starting at \(o\) will also be our policy evaluation protocol. Fix \(\tau=9/10\) and \(0<\gamma<1\). The core classes are
+\[
+ q(g,z,a)=\alpha a+b_g+tz,\qquad v(g,z)=c_g+u_g w z,\quad (u_1,u_2)=(1,2).
+\]
+Use separate tabular parameters for the two \(q(o,\cdot)\) and the one \(v(o)\). The coefficient \(t\) is half the critic's difference between signs in the same group. The true continuing rewards at the two signs agree.
+
+Write \(s_\tau(x)=w_\tau(x)x\), with \(w_\tau(x)=\tau\) when \(x\ge0\) and \(1-\tau\) otherwise. The expectile \(e_\tau(X)\) solves \(\E s_\tau(X-e)=0\), or equivalently minimizes \(\E\ell_\tau(X-v)\) for \(\ell_\tau(x)=w_\tau(x)x^2\). Let \(Z_N(q,s)\) denote the empirical expectile of \(q(s,A_1),\ldots,q(s,A_N)\) for independent behavior draws at \(s\). A cycle starts with a frozen critic \(q\). All squared critic objectives use the same replay law and the same class. The three update rules are
+\begin{center}
+\begin{tabular}{@{}p{.21\linewidth}p{.40\linewidth}p{.30\linewidth}@{}}
+\toprule
+Rule & Value fit at \(s\) & Label for critic at \((s,a,s')\)\\
+\midrule
+Expectile-fitted \(V\) & Minimize \(\E\ell_\tau(q(s,a)-v(s))\) & \(r+\gamma v(s')\)\\
+Direct FEQ & Compute \(Z_N\) on the candidate bank & \(r+\gamma Z_N(q,s')\)\\
+Finite-label \(V\) (C) & Minimize \(\E(v(s)-Z_N(q,s))^2\) & \(r+\gamma v(s')\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+Every minimization is an exact population fit, including the expectation over the random bank in FEQ's critic objective. Averaging the asymmetric loss over any number of independent behavior actions per state gives the same first-row population objective. The first row idealizes the two regressions in IQL \cite{iql}. Policy extraction below is held common across rules.
+
+At deployment all methods choose the highest-Q candidate among \(K\) independent behavior proposals. \(N\) counts training candidates and \(K\) counts deployment candidates. Both remain finite throughout the comparison.
+
+\section{Persistent loss under exact regression}
+\begin{theorem}[Global separation under exact fitting]\label{thm}
+The population expectile fixed point is representable in both classes. The direct population and expected finite-candidate critic operators each preserve the critic class. After the first fit \(\alpha=1\). On this invariant slice let \(t_0\) be the initial signed coefficient. Set \(d=\gamma(1-\rho)\) and
+\[
+ \gc=\frac{154}{177},\qquad a_0=\frac{77}{1476},\qquad
+ \ts=\frac{27d}{2066-1857d}.
+\]
+\begin{enumerate}
+\item For the expectile-fitted \(V\) iteration, \(t_n\to0\) for every \(t_0\) if \(d<\gc\). At \(d=\gc\), \(t_n\) converges to the closest point of \([-a_0,a_0]\). If \(d>\gc\), the only critic fixed points have \(t\in\{0,\pm\ts\}\). The center repels perturbations in \(t\), and \(t_n\to\operatorname{sign}(t_0)\ts\) for every \(t_0\ne0\). All remaining critic parameters converge as well.
+\item For every integer \(N\ge1\), direct FEQ gives \(t_{n+1}=d t_n\). The direct population expectile obeys the same law. Control C gives \(t_{n+1}=9d t_n/10\) and converges to the same fixed critic as direct FEQ at that \(N\).
+\item For \(d>\gc\) and any \(t_0>0\), all sufficiently late expectile-fitted critics prefer the inferior root action. All sufficiently late direct and C critics prefer the better one. For these deployed policies the direct-minus-fitted return from \(o\) is
+\[
+ J_{\FEQ}-J_{\Vfit}
+ =\Delta(1-2^{1-K})
+ \frac{1-\gamma(1-\rho)}{(1-\gamma)(1+\gamma\rho)}. \tag{A}
+\]
+At either spurious limit the RMS conditional optimality residual of \(V\), under replay conditional on being in the core, is at least \(\ts/(10\sqrt{10})\). For fixed \(0<\rho<1-\gc\) and \(K\ge2\), the loss in (A) is of order \(1/(1-\gamma)\) as \(\gamma\uparrow1\). For \(\rho=1/10,\ K=9\), the limiting \emph{normalized} return difference is \(51/5632>0\).
+\end{enumerate}
+\end{theorem}
+
+One may set \(b\) and the two initial root entries equal to their true population fixed-point values and take \(t_0\downarrow0\). The conclusion therefore holds for starts arbitrarily close to the correct critic. At \(t_0=0\) the exact iteration preserves symmetry. A negative perturbation converges to the other spurious critic and preserves the better decision for this choice of root rewards.
+
+\section{Proof}
+\paragraph{The realizable critic and the first fit.}
+For a Bernoulli action, \(e_g=e_\tau(a\mid g)=9p_g/(1+8p_g)\), giving \(e_1=81/82,\ e_2=1/2\). For an arbitrary critic let \(U_o\) be its scalar root continuation. In the core the direct population and expected finite-candidate continuations both have the form \(b_g+tz+h_g(\alpha)\) by translation equivariance. Thus the direct Bellman update is \(a+d(b_g+tz+h_g(\alpha))+\gamma\rho U_o\) and lies in the critic class. The two tabular root entries represent their backups exactly.
+
+The direct population operator is a \(\gamma\)-contraction in sup norm because expectiles are monotone and translation equivariant, hence 1-Lipschitz. Both properties follow by ordering the scalar score equations. The same argument applies bank by bank and in expectation. Starting with \(\alpha=1,t=0\) preserves that slice, so the unique population fixed critic has \(q^\dagger(g,z,a)=a+b_g^\dagger\) and \(v^\dagger(g,z)=e_g+b_g^\dagger\). Its root value and entries are representable too.
+
+If the value fit returns \(c_g+u_gwz\), the conditional mean core target is \(a+d(c_g+u_gwz)+\gamma\rho v(o)\). Conditional variance adds a constant to squared loss. With the root parameters separate, core regression may be computed under the uniform core weights. The odd and even parts of the squared residual have zero cross term since \(z\) has mean zero given \(g,a\). Full conditional action support gives the unique even solution \(\alpha'=1,\ b'_g=d c_g+\gamma\rho v(o)\). The unique odd solution is \(t'=3dw/2\). The root targets are \(r_\pm+\gamma\sum_g(c_g\pm u_g w)/2\). Direct FEQ likewise sets \(\alpha'=1\) by closure and conditional least squares.
+
+\paragraph{Solving the expectile regression on every sign region.}
+Fix \(\alpha=1\) and write \(k_g=t-u_gw\). For group \(g\), first optimize its intercept by setting \(c_g=b_g+m_g(k_g)\), where \(m_g(k)=e_\tau(A+kZ\mid g)\) and \(Z\) is a uniform independent sign. Define the force on the signed coefficient by
+\[
+ H_g(k)=\E[Zs_\tau(A+kZ-m_g(k))\mid g].
+\]
+Reflection makes \(m_g\) even and \(H_g\) odd. The V stationarity equation is
+\[
+ H_1(t-w)+2H_2(t-2w)=0. \tag{1}
+\]
+These normal equations characterize the unique global minimizer. Indeed \(x\mapsto\ell_\tau(x)-x^2/10\) is convex, and the value design has full column rank under the replay law. This argument also applies on a sign boundary where a residual equals zero.
+
+The four outcomes in each group give the following values for \(k\ge0\).
+\begin{center}
+\begin{tabular}{@{}clll@{}}
+\toprule
+\(g\)& Range & \(m_g(k)\)&\(H_g(k)\)\\
+\midrule
+1&\([0,1/82]\)&\(81/82\)&\(41k/50\)\\
+1&\([1/82,9/2]\)&\((45+36k)/46\)&\(9/1150+41k/230\)\\
+1&\([9/2,\infty)\)&\(9/10+4k/5\)&\(9k/50\)\\
+2&\([0,1/2]\)&\(1/2\)&\(9k/50\)\\
+2&\([1/2,\infty)\)&\(1/10+4k/5\)&\(9k/50\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+To verify the table, the candidate residuals are \(-m+k,-m-k,1-m+k,1-m-k\), with masses \((1-p)/2,(1-p)/2,p/2,p/2\). In group 1 the positive residuals are initially the two outcomes with \(A=1\), then only \(A=1,Z=+1\), then the two outcomes with \(Z=+1\). Solving the intercept score equation on each interval gives the displayed \(m\). Multiplying the same four scores by \(Z\) and summing gives \(H\). In group 2 the first and last sign patterns meet at \(k=1/2\). Both neighboring formulas give identical scores at every boundary.
+
+For \(t>0\), (1) puts \(w\) between \(t/2\) and \(t\), since each \(H_g\) has the sign of its argument. In particular \(k_1\ge0,\ k_2\le0\). Substitution of the three group-1 branches into (1), using \(H_2(k)=9k/50\) throughout, gives
+\[
+ W(t)=
+ \begin{cases}
+ 59t/77 & 0\le t\le a_0,\\
+ (619t+9)/1033 & a_0\le t\le b_0,\\
+ 3t/5 & b_0\le t,
+ \end{cases}
+ \qquad b_0=45/4,\qquad W(-t)=-W(t).
+ \tag{2}
+\]
+The breakpoints solve \(t-W(t)=1/82\) and \(t-W(t)=9/2\). Adjacent branches agree. Equation (2) solves the original expectile objective on the entire real line.
+
+\paragraph{Global dynamics.}
+Set \(F_d(t)=3d W(t)/2\). This is a continuous, strictly increasing odd map. On the positive half-line its three slopes are \(177d/154,\ 1857d/2066,\ 9d/10\). The latter two lie below one. The middle drift satisfies
+\[
+ F_d(t)-t=\frac{2066-1857d}{2066}(\ts-t).
+ \tag{3}
+\]
+For \(d<\gc\), \(0<F_d(t)<t\) on \(t>0\) by continuity and the three slopes. For \(d=\gc\) the central interval is pointwise fixed and the map lies strictly below the diagonal beyond \(a_0\). For \(d>\gc\), the drift is positive at \(a_0\) and negative at \(b_0\). Equation (3) yields the unique positive fixed point \(\ts\) in that interval. Strict monotonicity prevents an orbit from crossing this fixed point. A positive orbit below it increases and one above decreases. Each has a limit, that limit is a fixed point by continuity, and an increasing orbit starting positive cannot converge to zero. Reflection proves the negative half. This also proves the subcritical and critical limits by the same monotone argument.
+
+For completeness write \(B=(b_1,b_2,q(o,-),q(o,+))\), and let \(L_o\) denote the expectile of the two root entries under the root behavior. Put \(m_{g,n}=m_g(t_n-u_gW(t_n))\). The remaining coordinates evolve according to
+\[
+ b'_{g}=d(b_g+m_{g,n})+\gamma\rho L_o,\qquad
+ q'(o,\pm)=r_\pm+\tfrac{\gamma}{2}\sum_{g=1}^2 (b_g+m_{g,n}\pm u_g W(t_n)).
+\]
+For each fixed \(t\) this map \(H_t(B)\) is a \(\gamma\)-contraction in sup norm because \(L_o\) is 1-Lipschitz and \(d+\gamma\rho=\gamma\). It depends continuously on \(t\). If \(t_n\to t_\infty\), there is a unique \(B_*\) fixed by \(H_{t_\infty}\). The error obeys \(\|B_{n+1}-B_*\|_\infty\le\gamma\|B_n-B_*\|_\infty+\|H_{t_n}(B_*)-H_{t_\infty}(B_*)\|_\infty\). The last term tends to zero. Its tail of size at most \(\epsilon\) contributes at most \(\epsilon/(1-\gamma)\), while the initial error decays geometrically. This proves convergence of all critic coordinates and uniqueness of the full fixed point at each limiting \(t\).
+
+\paragraph{Matching the finite-candidate operator.}
+For a bank of size \(N\) with \(j\) ones, the empirical core label is \(b_g+tz+h_N(j)\), with \(h_N(j)=9j/(N+8j)\). This follows from the sum of empirical scores and includes \(j=0,N\). Write \(f_{g,N}=\E_{J\sim\mathrm{Bin}(N,p_g)}h_N(J)\), and let \(L_{o,N}=\E Z_N(q,o)\). Conditional least squares in direct FEQ gives \(t'=dt\), \(b'_g=d(b_g+f_{g,N})+\gamma\rho L_{o,N}\). Direct population backup gives the same signed contraction with \(f_{g,N}\) and \(L_{o,N}\) replaced by their population expectiles. Thus one can match the population operator exactly when comparing learned and direct expectiles.
+
+Control C shares the bank law, and its ordinary squared loss depends on the conditional mean label up to additive conditional variance. Its intercepts therefore satisfy \(c_g=b_g+f_{g,N}\), \(v(o)=L_{o,N}\). Its remaining value loss is proportional to
+\[
+ (t-w)^2+(t-2w)^2=t^2/5+5(w-3t/5)^2 .
+\]
+Hence \(w=3t/5\) and \(t'=9dt/10\). The two finite-candidate methods have the same update for the remaining coordinates at \(t=0\). For each fixed \(t\) these updates are \(\gamma\)-contractions in \(B\) by the same argument as above. Both therefore converge to the same full fixed critic. The finite-candidate intercepts generally differ from the population intercepts since \(f_{g,N}\ne e_g\) in general.
+
+\paragraph{Persistent return loss and residual.}
+Write \(D_{n+1}=q_{n+1}(o,+)-q_{n+1}(o,-)\). The two fitted-\(V\) rules give \(D_{n+1}=-\Delta+3\gamma w_n\). The direct rule gives \(D_{n+1}=-\Delta+2\gamma t_n\). In terms of each method's updated critic, \emph{all three} obey
+\[
+ D_{n+1}=-\Delta+2t_{n+1}/(1-\rho).
+\]
+Thus direct FEQ and C eventually prefer \(-\). Above threshold on the positive basin the fitted expectile has limiting gap \(-1/10+2\ts/(1-\rho)>0\), since \(\ts>a_0>1/20\). The true difference per root decision is \(-\Delta\) because each branch has the same uniform group mixture, future reset law, and core action rankings \(1>0\). At every visit the correct ranking executes \(-\) with probability \(1-2^{-K}\) and the reversed ranking with probability \(2^{-K}\). The per-visit return advantage is \(A_K=\Delta(1-2^{1-K})\).
+
+The future root visit times have the same distribution under both policies. Let \(M_o,M_c\) be expected discounted root occupancy from the root and a core state respectively. From the transition rules \(M_o=1+\gamma M_c,\ M_c=\gamma(\rho M_o+(1-\rho)M_c)\). Solving gives the multiplier in (A). Therefore
+\[
+ \lim_{\gamma\uparrow1}(1-\gamma)(J_{\FEQ}-J_{\Vfit})=A_K\,\rho/(1+\rho)
+ \qquad (0<\rho<1-\gc).
+\]
+This compares the policies after training at each fixed discount. It also equals the long-run average reward gap between the two stable rankings. At \(K=1\) ranking never affects the selected action, as the formula predicts.
+
+Finally let \(G(q,v;s)=\E[s_\tau(q(s,A)-v(s))\mid s]\). Its slope in \(v\) has magnitude at least \(1/10\) between breakpoints, so \(\lvert G(q,v;s)\rvert\ge\lvert v(s)-e_\tau(q(s,A)\mid s)\rvert/10\), including ties by continuity. The four conditional expectiles are \(b_g+e_g+tz\). For any \(v\) in the chosen class, averaging over \(z\) cancels the cross terms and gives
+\[
+ \E_S (v-e_\tau(q\mid S))^2
+ \ \ge\ \tfrac12[(t-w)^2+(t-2w)^2]\ \ge\ t^2/10.
+\]
+Both spurious fixed points consequently retain the stated nonzero core conditional residual despite exact global optimization of \(V\). This completes the proof. \hfill\(\square\)
+
+\section{Interpretation and scope}
+Near the center the groups have expectile curvatures proportional to \(41/50\) and \(9/50\). They weight the same shared signed value coefficient differently. Critic regression then averages under the ordinary replay weights. This composition expands a small signed error by \(177d/154\) per cycle. Once an action residual changes sign the middle slope falls below one, and the error settles at a finite incorrect value. C retains the same value features and restores stability by fitting an already aggregated scalar. The true \(V\) belongs to the value class. The conditional expectiles of nearby critics require independent signed coefficients, which the class cannot supply.
+
+\begin{center}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+\(\gamma\)&Center multiplier&\(\ts\)&Learned root gap&Return lost from \(o\)\\
+\midrule
+0.995 & 1.02924 & 0.05999 & \(+0.03331\)&1.89344\\
+0.999 & 1.03338 & 0.06124 & \(+0.03610\)&9.13773\\
+\bottomrule
+\end{tabular}
+\end{center}
+Both rows use \(\rho=1/10,\ K=9,\ t_0>0\). The true root gap is \(-0.1\). The last column is in discounted reward units. The per-visit gap is \(51/512\), with normalized loss approaching \(51/5632\) as \(\gamma\uparrow1\).
+\IfFileExists{phase_portrait.pdf}{%
+\begin{center}
+\includegraphics[width=.94\linewidth]{phase_portrait.pdf}\\
+\small Exact fitted dynamics at \(\rho=0.1,\ \gamma=0.995\). At right, all three critics start at \(t_0=10^{-4}\).
+A positive root gap ranks the inferior action first. The two control curves nearly coincide.
+\end{center}}{}
+
+The attracting solutions and strict root ranking persist under sufficiently small changes of \(p_1,p_2,u_1,u_2\) at fixed \(\gamma,\rho\) with \(d>\gc\), preserving sign symmetry and full support. Indeed \(a_0<\ts<b_0\) puts group 1 strictly inside its middle sign region, and \(\lvert k_2\rvert\le\ts<27/209<1/2\) puts group 2 strictly inside its first. In those cells the weighted normal equations have invertible Gram matrices and coefficients continuous in the parameters. The scalar affine update has slope \(1857d/2066<1\). Its fixed point (intercept divided by one minus slope) remains in that neighborhood with a strict gap after sufficiently small perturbations. Reflection gives the companion attracting point. The explicit global basin calculation uses the stated parameter values.
+
+Classical work established instability of approximate dynamic programming and the role of projection geometry \cite{gordon,scherrer}. The distinction between realizability and Bellman completeness is developed in offline RL \cite{zanette}. The contribution here is the complete dynamics and a horizon-order decision loss attributable to the auxiliary asymmetric projection under \emph{stationary full-support replay and a common, direct-backup-complete critic}. Expected empirical risk aggregation is an established construction \cite{minibatch}. Direct candidate maxima as in EMaQ and fixed order statistics as in ARQ are translation equivariant, so they also stabilize the signed coefficient in this MDP \cite{emaq,arq}. The separation singles out a cost of auxiliary expectile fitting. Its scope is exact expected updates, an accurate behavior sampler and shared linear features. Neural optimization, EMA, active target clipping and flow estimation error require additional evidence. An exact candidate-bank root still allows error relative to the population expectile.
+
+\paragraph{Provenance and checks.}
+The FEQ research note supplied the four self-loop states, the local gain, the two stable controls and a transient ranking reversal at a one-time root. Here the decision recurs, every group is reached under the stationary behavior law, and the fit is solved across \emph{all} sign changes. Together these yield the basin classification, persistent conditional residual and normalized return gap. The Lean sources certify the weighted regression objectives, scalar phase diagram, eventual ranking, stationary balance, discounted occupancy and normalized limit. The probability calculations that connect these algebraic results to the MDP, the convergence of group offsets and the perturbation argument have full proofs above. Lean 4.36.0 checks the formal proofs. The independent Nanoda kernel checked the exported declarations and their dependencies using only propositional extensionality, classical choice and quotient soundness. An eight-row sign enumeration and a five-state policy evaluation independently check the numerical predictions.
+
+\begin{thebibliography}{9}
+\bibitem{iql} I. Kostrikov, A. Nair and S. Levine.
+\href{https://arxiv.org/abs/2110.06169}{Offline Reinforcement Learning with Implicit Q-Learning}. ICLR, 2022.
+\bibitem{gordon} G. J. Gordon.
+\href{https://www.cs.cmu.edu/~ggordon/ml95-stable-dp.pdf}{Stable Function Approximation in Dynamic Programming}. ICML, 1995.
+\bibitem{scherrer} B. Scherrer.
+\href{https://arxiv.org/abs/1011.4362}{Should One Compute the Temporal Difference Fix Point or Minimize the Bellman Residual? The Unified Oblique Projection View}. ICML, 2010.
+\bibitem{zanette} A. Zanette.
+\href{https://proceedings.mlr.press/v202/zanette23a.html}{When Is Realizability Sufficient for Off-Policy Reinforcement Learning?} ICML, 2023.
+\bibitem{minibatch} D. Dentcheva and A. Ruszczy\'nski.
+\href{https://doi.org/10.1137/22M1503774}{Mini-Batch Risk Forms}. SIAM Journal on Optimization, 33(2), 2023.
+\bibitem{emaq} S. K. S. Ghasemipour, D. Schuurmans and S. S. Gu.
+\href{https://proceedings.mlr.press/v139/ghasemipour21a.html}{EMaQ: Expected-Max Q-Learning Operator for Simple Yet Effective Offline and Online RL}. ICML, 2021.
+\bibitem{arq} W. Goo and S. Niekum.
+\href{https://arxiv.org/abs/2206.00695}{Know Your Boundaries: The Necessity of Explicit Behavioral Cloning in Offline RL}. arXiv:2206.00695, 2022.
+\end{thebibliography}
+\end{document}

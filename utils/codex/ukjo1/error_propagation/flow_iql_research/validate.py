@@ -12,7 +12,7 @@ import numpy as np
 
 
 def main():
-    root=Path('logs/diagnosis/flow_iql_research_20261026/analysis')
+    root=Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026/analysis')
     source=Path('algorithms/uk_offline/basic/propagation/fql')
     vendor=Path(core.__file__).parent/'vendor'
     for name in json.loads((vendor/'provenance.json').read_text()):

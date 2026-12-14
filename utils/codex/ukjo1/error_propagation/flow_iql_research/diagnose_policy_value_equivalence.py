@@ -25,7 +25,7 @@ def difference(a, b):
 
 
 def main():
-    root = Path('logs/diagnosis/flow_iql_research_20261026')
+    root = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026')
     names = ['p1_pz3_ifql_c0_bounded_v2_g999_t90_s0',
              'm1_pz3_gaussian_bc_bounded_v2_g999_t90_s0',
              'm1_pz3_mixture_bc_bounded_v2_g999_t90_s0']

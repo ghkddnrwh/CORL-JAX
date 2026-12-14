@@ -6,7 +6,7 @@ import statistics
 
 
 def main():
-    root = Path('logs/diagnosis/flow_iql_research_20261026')
+    root = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026')
     rows = []
     for path in sorted((root/'analysis/frozen_Q_V_diagnostics_v1').glob('w1_*_[0-9]*.json')):
         record = json.loads(path.read_text())

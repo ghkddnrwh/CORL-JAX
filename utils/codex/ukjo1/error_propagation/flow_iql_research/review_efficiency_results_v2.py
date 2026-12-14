@@ -39,7 +39,7 @@ def save_csv(path,rows):
 
 
 def main():
-    root=Path('logs/diagnosis/finite_mean_efficiency_20261030').resolve()
+    root=Path('logs/codex/ukjo1/error_propagation/diagnosis/finite_mean_efficiency_20261030').resolve()
     output=root/'analysis/efficiency_results_review_v2';output.mkdir(exist_ok=False)
     audit_path=root/'analysis/efficiency_pipeline_v1/final_audit.json'
     audit=json.loads(audit_path.read_text());assert audit['status']=='complete' and not audit['failures']
@@ -108,7 +108,7 @@ def main():
                 Q=compare(left['modules_critic'],right['modules_critic']),
                 target_Q=compare(left['modules_target_critic'],right['modules_target_critic']),
                 BC=compare(left['modules_actor_flow'],right['modules_actor_flow'])))
-    old=Path('logs/diagnosis/flow_iql_research_20261026/analysis/mean_backup_final_review_v1/task_results.csv')
+    old=Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026/analysis/mean_backup_final_review_v1/task_results.csv')
     baseline={r['environment']:float(r['discovery_s0'])for r in csv.DictReader(old.open())}
     lean=[r for r in by_run if r['variant']=='lean'];assert len(lean)==9
     nine_comparison=[dict(environment=r['environment'],old_reference_seed0=baseline[r['environment']],

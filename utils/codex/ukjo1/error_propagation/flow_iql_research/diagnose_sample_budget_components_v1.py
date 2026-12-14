@@ -31,7 +31,7 @@ def atomic(path, value):
 
 
 def prepare(output):
-    root = PROJECT / 'logs/diagnosis/finite_mean_sample_budget_multiseed_20261115'
+    root = PROJECT / 'logs/codex/ukjo1/error_propagation/diagnosis/finite_mean_sample_budget_multiseed_20261115'
     prior_path = root / 'registration_v1.json'
     prior = json.loads(prior_path.read_text())
     hm = 'humanoidmaze-medium-navigate-singletask-v0'

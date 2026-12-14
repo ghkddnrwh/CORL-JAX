@@ -14,7 +14,7 @@ import numpy as np
 
 
 def main():
-    root=Path('logs/diagnosis/finite_mean_efficiency_20261030').resolve()
+    root=Path('logs/codex/ukjo1/error_propagation/diagnosis/finite_mean_efficiency_20261030').resolve()
     output=root/'analysis/controller_validation_v1.json'
     assert not output.exists()
     plan=json.loads((root/'registration_v1.json').read_text())

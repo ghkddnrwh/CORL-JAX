@@ -7,8 +7,8 @@ import statistics
 
 
 def main():
-    old=Path('logs/diagnosis/propagation_research_20261025')
-    out=Path('logs/diagnosis/flow_iql_research_20261026/analysis')
+    old=Path('logs/codex/ukjo1/error_propagation/diagnosis/propagation_research_20261025')
+    out=Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026/analysis')
     ap=old/'analysis/selected_benchmark_audit.json';audit=json.loads(ap.read_text());rows=[]
     for r in audit['rows']:
         if r['family'] not in ('candidate','original_baseline'):continue

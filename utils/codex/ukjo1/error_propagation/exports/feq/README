@@ -1,0 +1,62 @@
+FEQ 소스 읽기 안내
+
+현재 default OGBench 실험의 FEQ 학습과 배포를 이해하는 데 필요한 부분을 원본에서 발췌했다.
+N=1·3 실험은 feq_coupled_samples_core_v4.py를, N=6·12 실험은 v2를 사용한다.
+두 버전의 학습과 정책 선택 수식은 같다. v4는 N=1·3 설정을 추가했다.
+발췌 파일은 읽기용이며 원래 모듈에서 호출하는 헬퍼와 함수별 출처를 남겼다.
+
+읽는 순서
+
+1. feq_update.py의 base_update와 build_update를 먼저 본다.
+   config_for에서 N과 γ를 지정한다. teacher_batch에서 MDN의 학습 정답을 만들고,
+   make_teacher_policy에서 Flow 후보를 직접 평가하는 Lean 정책을 만든다.
+2. flow_expectile.py에서 정규분포 잡음에서 시작해 Euler 10단계로 행동을 생성하는
+   flow, Flow 학습 손실, sample expectile 계산과 target Q 갱신을 본다.
+3. mdn_training.py에서 Gaussian mixture의 가중치·평균·표준편차와 정답 행동의
+   likelihood를 계산하는 코드를 본다. 현재 설정에서 use_q=False, alpha=1이다.
+4. mdn_inference.py의 decode에서 성분을 고른 뒤 그 성분의 평균으로 행동을 내는
+   단일 actor 배포를 본다. 실행 시 분산에 따른 Gaussian 잡음은 더하지 않는다.
+
+한 번의 업데이트
+
+1. 데이터의 전이 (s, a, r, s', mask)를 읽는다. BC Flow로 s'에서 행동 N개를 뽑는다.
+2. 후보마다 target twin Q를 합친다. AntMaze Large/Giant는 min, 다른 8개 환경은 mean이다.
+   후보별로 Q head를 합친 다음 N개 값에 대해 expectile v_hat을 계산한다.
+   v_hat은 후보 값 qi에 대한 비대칭 제곱오차 sum_i w_i (qi - v)^2를 최소화하는 v다.
+   qi >= v에서 w_i=τ, qi < v에서 w_i=1-τ이며, 이 실험은 τ=0.9다.
+   배열은 후보 축이 맨 앞에 있다. N=1일 때는 expectile이 후보 하나의 Q값과 같다.
+3. y = clip(r + γ * mask * v_hat, lower, upper)를 두 온라인 critic의 공통 목표로 쓴다.
+   관측된 행동 a의 두 제곱오차를 더하고 배치 평균을 취한다. 이때 target으로는 gradient를 보내지 않는다.
+   하한은 알려진 태스크 보상 하한을 1-γ로 나눈 값이다. 상한은 0이다.
+   기존 IFQL 초기화에 V가 들어 있지만 FEQ의 target 계산과 학습에는 V를 사용하지 않는다.
+4. 같은 전이의 (s, a)로 BC Flow matching을 학습한다. x0~N(0,I), x1=a, t~Uniform(0,1)에서
+   x_t=(1-t)x0+t*x1을 만들고 속도 x1-x0를 회귀한다. Q 손실과 함께 한 Adam step으로 갱신한다.
+   target Q는 EMA로 갱신한다. 코드의 target_update는 이 step 시작 시점의 온라인 Q를 읽는다.
+5. MDN의 학습 상태도 s'다. teacher_batch는 위와 같은 이전 모델과 잡음 키로 Flow 후보를
+   만들고, 이번에는 online twin Q의 min이 가장 큰 행동 하나를 정답으로 고른다.
+   별도 Adam으로 해당 행동의 clipped mixture 음의 로그우도(행동 차원으로 정규화)를 줄인다.
+   학습된 MDN은 critic의 bootstrap이나 BC Flow 갱신에 들어가지 않는다.
+
+배포 방식과 N
+
+Lean은 현재 상태에서 Flow 행동 N개를 생성하고 min online Q가 최대인 행동을 실행한다.
+단일 MDN actor는 혼합 가중치로 성분 하나를 뽑아 그 평균을 [-1,1]로 잘라 실행한다.
+MDN 실행에는 Q와 Flow가 필요 없다. K=1이면 평가 시 주어진 상태의 행동이 결정적이다.
+
+현재 coupled-N 실험은 bootstrap 후보 수, MDN 정답용 후보 수, Lean 실행 후보 수,
+MDN의 혼합 성분 수 K를 모두 N으로 맞춘다. 후보마다 MDN 성분을 지정하지는 않는다.
+실험 설정은 γ=0.995/0.999, N=1/3 또는 6/12, seed 0/1, 1M 업데이트다.
+Q·Flow·MDN은 은닉층 4개에 너비 512를 쓰고 batch 256, Adam LR 3e-4, target EMA 0.005를 쓴다.
+
+원본 실행 파일
+
+이 안내에서 사용하는 원본 경로는 모두 utils/codex/ukjo1/error_propagation/ 기준이다.
+  flow_iql_research/train_feq_coupled_samples_v4.py       N=1·3 학습 진입점
+  flow_iql_research/train_discount_0995_n9_v1.py         OGBench 배치와 반복 갱신 루프
+  flow_iql_research/evaluate_feq_coupled_samples_v4.py    Lean/MDN 평가 진입점
+  flow_iql_research/vendor/ifql.py                       네트워크 초기화와 Flow matching
+  flow_iql_research/vendor/networks.py                   twin critic과 Flow MLP 구조
+  flow_iql_research/target_ablation_core_v1.py            MDN 초기화와 Giant 보상 경계
+
+vendored IFQL 발췌의 원본 출처는 flow_iql_research/vendor/PROVENANCE.txt에 있고,
+해당 MIT 라이선스는 이 폴더의 LICENSE_FQL에 포함했다.

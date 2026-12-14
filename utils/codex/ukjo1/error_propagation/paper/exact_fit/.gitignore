@@ -1,0 +1,4 @@
+.lake/
+__pycache__/
+!lake-manifest.json
+!README.txt
