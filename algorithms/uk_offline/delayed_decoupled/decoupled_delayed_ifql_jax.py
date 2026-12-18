@@ -155,7 +155,7 @@ class TrainConfig:
     flow_steps: int = 10
     encoder: Optional[str] = None
 
-    q_agg: str = "both"  # min, mean, both (evaluation only)
+    q_agg: str = "mean"  # min, mean, both (evaluation only)
     ensemble_size: int = 2
     delayed_update_period: int = 250
 
