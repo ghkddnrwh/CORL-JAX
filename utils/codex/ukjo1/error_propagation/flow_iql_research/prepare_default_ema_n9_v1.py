@@ -8,6 +8,8 @@ import time
 from utils.codex.ukjo1.error_propagation.flow_iql_research import default_ema_n9_core_v1 as core
 from utils.codex.ukjo1.error_propagation.flow_iql_research.prepare_nondefault_n9_v1 import resources, sha
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 
 HERE=Path(__file__).resolve().parent
 PREFIX='utils.codex.ukjo1.error_propagation.flow_iql_research.'
@@ -68,8 +70,7 @@ def main():
         plan=json.loads(registration.read_text())
         for path,expected in plan['source_sha256'].items():assert sha(path)==expected,path
         print('Existing registration verified');return
-    workspace=next(p for p in HERE.parents if (p/'.git').exists())
-    logs=workspace/'logs/codex/ukjo1/error_propagation/diagnosis'
+    logs=DIAGNOSIS_ROOT
     canonical=logs/'finite_mean_target_ablation_20261105'
     controls=json.loads((canonical/'registration_v1.json').read_text())
     reused=[];evidence={}

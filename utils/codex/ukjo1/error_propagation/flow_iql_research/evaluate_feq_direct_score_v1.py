@@ -1,5 +1,6 @@
 """CPU50 paired lean-best9 and actor-location target-ablation evaluation."""
 import argparse
+from .log_paths import verify_run_sources
 import hashlib
 import json
 from pathlib import Path
@@ -36,7 +37,7 @@ def main():
     if args.episodes==50:assert not args.implementation_only
     if args.episodes==10 and args.step not in (100000,300000):assert args.implementation_only
     conf=json.loads((args.run/'config.json').read_text());identity=conf['identity']
-    for path,digest in conf['source_sha256'].items():assert sha(path)==digest,path
+    verify_run_sources(args.run, conf['source_sha256'])
     checkpoint=args.run/f'checkpoint_{args.step}.pkl';digest=sha(checkpoint)
     artifact_path=args.run/f'actor_{args.step}.pkl'
     with artifact_path.open('rb') as stream:artifact=pickle.load(stream)

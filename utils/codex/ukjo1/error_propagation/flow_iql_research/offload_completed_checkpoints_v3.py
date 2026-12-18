@@ -43,7 +43,7 @@ def main():
     if not args.apply:
         print({k:v for k,v in record.items()if k!='relocated'},flush=True);return
     args.destination.mkdir(parents=True,exist_ok=True)
-    assert args.destination.stat().st_dev!=root.stat().st_dev
+    assert args.destination.stat().st_dev == root.stat().st_dev, 'Use the same archive volume'
     journal=args.output/'transactions';journal.mkdir(exist_ok=False)
     for group in groups:
         if shutil.disk_usage(root).free>=args.target_free_gib*1024**3:break

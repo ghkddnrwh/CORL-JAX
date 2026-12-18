@@ -1,10 +1,7 @@
-"""Second independent offload journal; preserve all historical V1 receipts.
+"""Deduplicate immutable completed checkpoints in the archive on one volume.
 
-Losslessly relocate immutable completed-run checkpoints, retaining file paths.
-
-The current/latest inode and every active training output remain on the fast
-filesystem. Each other inode is copied and SHA256-verified before any original
-hardlink is atomically replaced with a symlink. No training data is removed.
+Keep active runs and latest checkpoints untouched. Existing objects are
+verified by SHA-256 before a duplicate is replaced with a hard link.
 """
 import argparse
 import fcntl
@@ -81,43 +78,32 @@ def relocate(group, destination, journal):
     signature = tuple(group['signature'])
     assert Path(group['run']).resolve() not in active_outputs()
     assert all(not path.is_symlink() and identity(path) == signature for path in paths)
-    temporary = destination / f'.copy-{os.getpid()}-{signature[1]}.tmp'
-    hasher = hashlib.sha256()
-    try:
-        with paths[0].open('rb') as source, temporary.open('xb') as target:
-            for chunk in iter(lambda: source.read(8 * 1024**2), b''):
-                hasher.update(chunk)
-                target.write(chunk)
-            target.flush()
-            os.fsync(target.fileno())
-        assert identity(paths[0]) == signature, 'Source changed during copy'
-        sha = hasher.hexdigest()
-        assert temporary.stat().st_size == signature[2]
-        assert digest(temporary) == sha, 'Destination verification failed'
-        target = destination / (sha + '.pkl')
-        if target.exists():
-            assert target.stat().st_size == signature[2] and digest(target) == sha
-            temporary.unlink()
-        else:
-            temporary.replace(target)
-        receipt = dict(**group, sha256=sha, destination=str(target), verified_at=time.time(),
-                       path_count=len(paths), size_bytes=signature[2], status='verified_copy_before_relink')
-        receipt_path = journal / f'{signature[0]}-{signature[1]}.json'
-        atomic(receipt_path, receipt)
-        assert Path(group['run']).resolve() not in active_outputs()
-        for path in paths:
-            assert not path.is_symlink() and identity(path) == signature
-            link = path.with_name(path.name + f'.offload-{os.getpid()}')
-            link.symlink_to(target)
-            os.replace(link, path)
-            assert path.is_file() and path.stat().st_size == signature[2]
-        assert digest(paths[0]) == sha
-        receipt.update(status='verified_relocated', relinked_at=time.time())
-        atomic(receipt_path, receipt)
-        return receipt
-    finally:
-        if temporary.exists():
-            temporary.unlink()
+    if destination.stat().st_dev != signature[0]:
+        raise ValueError('Checkpoint objects and runs must share a volume')
+    sha = digest(paths[0])
+    assert identity(paths[0]) == signature, 'Source changed while hashing'
+    target = destination / (sha + '.pkl')
+    if not target.exists():
+        os.link(paths[0], target)
+    if target.is_symlink() or target.stat().st_size != signature[2] or digest(target) != sha:
+        raise ValueError(f'Invalid checkpoint object: {target}')
+    receipt = dict(**group, sha256=sha, destination=str(target), verified_at=time.time(),
+                   path_count=len(paths), size_bytes=signature[2], status='verified_copy_before_relink')
+    receipt_path = journal / f'{signature[0]}-{signature[1]}.json'
+    atomic(receipt_path, receipt)
+    assert Path(group['run']).resolve() not in active_outputs()
+    for path in paths:
+        assert not path.is_symlink() and identity(path) == signature
+        link = path.with_name(path.name + f'.offload-{os.getpid()}')
+        if os.path.samefile(path, target):
+            continue
+        os.link(target, link)
+        os.replace(link, path)
+        assert path.is_file() and path.stat().st_size == signature[2]
+    assert digest(paths[0]) == sha
+    receipt.update(status='verified_relocated', relinked_at=time.time())
+    atomic(receipt_path, receipt)
+    return receipt
 
 
 def main():
@@ -144,7 +130,7 @@ def main():
         print(json.dumps({k:v for k,v in record.items() if k != 'relocated'}), flush=True)
         return
     args.destination.mkdir(parents=True, exist_ok=True)
-    assert args.destination.stat().st_dev != root.stat().st_dev, 'Offload must use another filesystem'
+    assert args.destination.stat().st_dev == root.stat().st_dev, 'Use the same archive volume'
     journal = output / 'transactions'
     journal.mkdir(exist_ok=True)
     for group in groups:

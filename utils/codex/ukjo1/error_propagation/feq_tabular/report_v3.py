@@ -424,7 +424,7 @@ repository root에서 아래를 실행한다. 이미 완료된 raw는 identity/�
 사용한다. 결과 파일만 임의 복사해 registration을 덮어쓰지 않는다.
 
 PY=/home/ukjo1/anaconda3/bin/python
-OUT=logs/codex/ukjo1/error_propagation/diagnosis/feq_known_mdp_20261124_v1
+OUT="{root}"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 $PY -m utils.codex.ukjo1.error_propagation.feq_tabular.test_core --output "$OUT/validation/core_v2.json"
 $PY -m utils.codex.ukjo1.error_propagation.feq_tabular.confirm_v2 --root "$OUT" --workers 4

@@ -4,9 +4,14 @@ import json
 from pathlib import Path
 import statistics
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
 
 def main():
-    root = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026')
+    root = DIAGNOSIS_ROOT / 'flow_iql_research_20261026'
     rows = []
     for path in sorted((root/'analysis/frozen_Q_V_diagnostics_v1').glob('w1_*_[0-9]*.json')):
         record = json.loads(path.read_text())

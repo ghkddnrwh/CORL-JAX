@@ -12,6 +12,11 @@ import json
 from pathlib import Path
 import statistics
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
 STEPS = (800000, 900000, 1000000)
 CONFIG_FIELDS = ('actor_hidden_dims', 'value_hidden_dims', 'actor_layer_norm', 'layer_norm',
                  'batch_size', 'discount', 'expectile', 'lr', 'tau', 'num_samples',
@@ -36,8 +41,7 @@ def main():
     root = args.root.resolve()
     out = root / 'analysis/all_equivalent_seeds_gamma0999_20261120_v1'
     assert json.loads((out / 'numerical_equivalence_v1.json').read_text())['status'] == 'PASS'
-    workspace = next(parent for parent in Path(__file__).resolve().parents if (parent / '.git').exists())
-    diag = workspace / 'logs/codex/ukjo1/error_propagation/diagnosis'
+    diag = DIAGNOSIS_ROOT
     canonical_root = (diag / 'finite_mean_target_ablation_20261105').resolve()
     canonical = json.loads((canonical_root / 'registration_v1.json').read_text())
     envs = canonical['environments']

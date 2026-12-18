@@ -10,13 +10,18 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def main():
-    root=Path('/data/sda2/ukjo1/finite_mean_onestep_20261031')
+    root=DIAGNOSIS_ROOT / 'finite_mean_onestep_20261031'
     out=root/'analysis/deployment_CPU_preliminary_v1'
     result_path=out/'result_v1.json'
     result=json.loads(result_path.read_text())

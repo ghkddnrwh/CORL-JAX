@@ -7,6 +7,8 @@ import time
 from utils.codex.ukjo1.error_propagation.flow_iql_research import onestep_deploy_core_v1 as core
 from utils.codex.ukjo1.error_propagation.flow_iql_research import train_onestep_deploy_v1 as runner
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT, LOG_ROOT
+
 
 SECOND_ROUND=(
     'bank_q_a10','bank_q_a30','bank_value_a03','bank_value_a3',
@@ -20,7 +22,7 @@ def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def main():
-    root=Path('logs/diagnosis/finite_mean_onestep_20261031').resolve();u=Path(__file__).resolve().parent
+    root=(DIAGNOSIS_ROOT / 'finite_mean_onestep_20261031').resolve();u=Path(__file__).resolve().parent
     assert not (root/'registration_v1.json').exists()
     validation=[]
     for part in (0,1):
@@ -29,7 +31,7 @@ def main():
         validation+=d['cases']
     assert {r['recipe']for r in validation}==set(core.INITIAL_RECIPES)
     smoke=json.loads((root/'analysis/runner_smoke_validation_v1.json').read_text());assert smoke['status']=='passed'
-    protected=Path('logs/codex/ukjo1/error_propagation/documents/flow_iql_research/FINITE_MEAN_REFERENCE_MANIFEST_V1.json');protection=json.loads(protected.read_text())
+    protected=(LOG_ROOT / 'documents/flow_iql_research/FINITE_MEAN_REFERENCE_MANIFEST_V1.json');protection=json.loads(protected.read_text())
     for path,digest in protection['frozen_original_source_sha256'].items():assert sha(path)==digest,path
     pilots=[core.ENVIRONMENTS[0],core.ENVIRONMENTS[5],core.ENVIRONMENTS[1]]
     jobs=[];identities={}
@@ -44,7 +46,7 @@ def main():
     training={str(path):sha(path)for path in core.source_paths()+[Path(runner.__file__).resolve()]}
     all_sources=training|{str(u/name):sha(u/name)for name in ('evaluate_onestep_deploy_v1.py','benchmark_onestep_deploy_v1.py','validate_onestep_deploy_v1.py','scheduler_onestep_deploy_v1.py','scheduler_v4.py','register_onestep_deploy_v1.py')}
     for recipe in SECOND_ROUND:core.config_for(pilots[0],recipe)
-    result=dict(time=time.time(),root=str(root),workspace_link=str(Path('logs/diagnosis/finite_mean_onestep_20261031').absolute()),
+    result=dict(time=time.time(),root=str(root),workspace_link=str((DIAGNOSIS_ROOT / 'finite_mean_onestep_20261031').absolute()),
         requested_goal='Leanfinite-meanwithjointactortraining,actor-onlysingle-forwarddeployment,retainorimprove9taskperformance. Continueadaptiveexperimentsuntilachieved.',
         protected_original_manifest=str(protected),protected_original_manifest_sha256=sha(protected),
         jobs=jobs,expected_identities=identities,training_source_sha256=training,all_source_sha256=all_sources,

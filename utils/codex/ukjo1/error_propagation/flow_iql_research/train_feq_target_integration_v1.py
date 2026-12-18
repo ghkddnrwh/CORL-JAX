@@ -1,5 +1,6 @@
 """Checkpointed equal-query target integration controls; retain primary checkpoints."""
 import argparse
+from .log_paths import verify_run_sources
 import hashlib
 import json
 import os
@@ -68,7 +69,11 @@ def main():
     sources={str(p):sha(p) for p in core.source_paths()+[Path(__file__).resolve()]}
     if (out/'config.json').exists():
         previous=json.loads((out/'config.json').read_text())
-        assert previous['identity']==identity and previous['source_sha256']==sources
+        assert previous['identity'] == identity
+        verify_run_sources(out, previous['source_sha256'], sources)
+        if previous['source_sha256'] != sources and not (out / 'completed.json').exists():
+            atomic(out / 'resume_sources.json', dict(active_source_sha256=sources))
+        sources = previous['source_sha256']
     else:
         atomic(out/'config.json',dict(identity=identity,source_sha256=sources,
             arguments={key:str(value) if isinstance(value,Path) else value for key,value in vars(args).items()}))

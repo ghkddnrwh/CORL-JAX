@@ -17,7 +17,7 @@ Linux 서버에서 이 문서와 연구 코드가 포함된 **같은 Git 커밋*
 
 ```bash
 cd "$(git rev-parse --show-toplevel)"
-export OUT="$PWD/logs/codex/ukjo1/error_propagation/diagnosis/feq_ab_default10_g995_g999_seed23"
+export OUT="$PWD/logs/archive/codex/ukjo1/error_propagation/diagnosis/feq_ab_default10_g995_g999_seed23"
 mkdir -p "$OUT"
 git rev-parse HEAD
 python -c "import jax, ogbench; print(jax.devices('gpu'))"

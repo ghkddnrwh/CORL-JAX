@@ -2,7 +2,7 @@ FEQ exact-fit separation
 
 Read feq_exact_fit.tex for the theorem, full proof and assumptions. The PDF,
 figure, numerical results and Lean verification log are under the repository
-directory logs/codex/ukjo1/error_propagation/theory/exact_fit_separation/.
+directory logs/archive/codex/ukjo1/error_propagation/theory/exact_fit_separation/.
 
 Reproduce the Lean proof from this directory
 
@@ -41,7 +41,7 @@ coordinates, and the perturbation argument are in the mathematical proof.
 Reproduce the numerical cross-check and PDF from the repository root
 
     proof_dir="$(pwd)/utils/codex/ukjo1/error_propagation/paper/exact_fit"
-    result_dir="$(pwd)/logs/codex/ukjo1/error_propagation/theory/exact_fit_separation"
+    result_dir="$(pwd)/logs/archive/codex/ukjo1/error_propagation/theory/exact_fit_separation"
     OPENBLAS_NUM_THREADS=1 python "$proof_dir/verify.py" --output "$result_dir"
     cd "$result_dir"
     pdflatex -halt-on-error "$proof_dir/feq_exact_fit.tex"

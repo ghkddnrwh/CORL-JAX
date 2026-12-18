@@ -5,10 +5,15 @@ import json
 from pathlib import Path
 import statistics
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
 
 def main():
-    old=Path('logs/codex/ukjo1/error_propagation/diagnosis/propagation_research_20261025')
-    out=Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026/analysis')
+    old=DIAGNOSIS_ROOT / 'propagation_research_20261025'
+    out=DIAGNOSIS_ROOT / 'flow_iql_research_20261026/analysis'
     ap=old/'analysis/selected_benchmark_audit.json';audit=json.loads(ap.read_text());rows=[]
     for r in audit['rows']:
         if r['family'] not in ('candidate','original_baseline'):continue

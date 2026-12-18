@@ -13,10 +13,13 @@ import time
 from . import manage_feq_learned_v_target_g995_v1 as shared
 from .default_gamma_pair_n9_v1 import FAMILIES, PREFIX, STEPS, atomic, sha, write_csv
 
+from .log_paths import DIAGNOSIS_ROOT, verify_run_sources
 
-BASE = Path('logs/codex/ukjo1/error_propagation/diagnosis')
+
+BASE = DIAGNOSIS_ROOT
 ROOT = BASE / 'feq_finite_target_v_default10_g995_g999_seed01_20261212_v1'
-ARTIFACTS = Path('/data/sda2/ukjo1/codex/error_propagation') / ROOT
+SEED23_ROOT = BASE / 'feq_finite_target_v_default10_g995_g999_seed23_20261215_v1'
+SEED23_FEQ = BASE / 'feq_width512_default10_g995_g999_seed23_20261128_v1'
 PREVIOUS = BASE / 'feq_coupled_n6_n12_k_equals_n_default10_g995_g999_seed01_20261207_v2'
 ARCHIVE = BASE / 'feq_temporal_controls_g0999_seed01_20261204_v1'
 REFERENCES = {
@@ -74,8 +77,7 @@ def audit_archive(job, reference=None):
         expected = {e['path']: e['sha256'] for e in reference['evaluations']}
     if job['method'] == 'C':
         assert ident['recipe'] == 'V_root9' and cfg['backup_samples'] == 9
-        for source, digest in conf['source_sha256'].items():
-            assert sha(source) == digest, source
+        verify_run_sources(out, conf['source_sha256'])
     for step in STEPS:
         if job['method'] == 'C':
             checkpoint_hash = sha(out / f'checkpoint_{step}.pkl')
@@ -115,7 +117,7 @@ def register(root):
             for seed in (0, 1):
                 name = f'g{round(1000 * gamma)}_C_{code}_s{seed}'
                 job = dict(id=name, code=code, environment=env, gamma=gamma, seed=seed, method='C',
-                           recipe='V_root9', output=str(ARTIFACTS / 'runs' / name),
+                           recipe='V_root9', output=str(root / 'runs' / name),
                            evaluation_directory=str(root / 'evaluations' / name), origin='new')
                 old = existing.get((gamma, code, seed))
                 if old:
@@ -137,17 +139,54 @@ def register(root):
                steps=1_000_000, width=512, layers=4, expectile=.9, candidate_count=9, batch_size=256,
                objective='MSE to detached current-state target-critic Flow9 empirical expectile',
                continuation='pre-update V(next_state); same reward, mask, head aggregation and clipping as FEQ',
-               artifact_root=str(ARTIFACTS), source_sha256=digests, scheduler_source_sha256=scheduler_hashes,
+               artifact_root=str(root), source_sha256=digests, scheduler_source_sha256=scheduler_hashes,
                predecessor_root=str(PREVIOUS.resolve()), predecessor_registration_sha256=sha(PREVIOUS / 'registration.json'),
                train_slots=previous['train_slots'], train_cpus=previous['train_cpus'], eval_cpus=previous['eval_cpus'],
                expected_training=40, expected_evaluations=240)
-    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    root.mkdir(parents=True, exist_ok=True)
+    atomic(path, reg)
+    return reg
+
+
+def register_seed23(root):
+    path = root / 'registration.json'
+    if path.exists():
+        return record(path)
+    parent = record(ROOT / 'registration.json')
+    archive = record(SEED23_FEQ / 'registration.json')
+    references = []
+    for ref in archive['reused_width512'] + archive['jobs']:
+        job = {**ref, 'method': 'FEQ'}
+        if 'evaluation_directory' not in job:
+            job['evaluation_directory'] = str(Path(ref['evaluations'][0]['path']).parent)
+        references.append({**job, **audit_archive(job, ref if 'evaluations' in ref else None)})
+
+    jobs = []
+    for old in parent['jobs']:
+        seed = old['seed'] + 2
+        name = f"g{round(1000 * old['gamma'])}_C_{old['code']}_s{seed}"
+        job = {k: old[k] for k in ('code', 'environment', 'gamma', 'method', 'recipe')}
+        jobs.append(dict(job, id=name, seed=seed, origin='new', output=str(root / 'runs' / name),
+                         evaluation_directory=str(root / 'evaluations' / name)))
+    expected = {(g, code, seed) for g in parent['discounts'] for code, _ in FAMILIES for seed in (2, 3)}
+    for cohort in (jobs, references):
+        assert len(cohort) == len(expected)
+        assert {(j['gamma'], j['code'], j['seed']) for j in cohort} == expected
+    for path_str, digest in parent['source_sha256'].items():
+        assert sha(path_str) == digest, path_str
+    reg = dict(parent, study='C Finite-target-V seed 2/3 vs archived FEQ', jobs=jobs, references=references,
+               seeds=[2, 3], artifact_root=str(root), predecessor_root=str(ROOT.resolve()),
+               predecessor_registration_sha256=sha(ROOT / 'registration.json'),
+               expected_training=len(jobs), expected_evaluations=len(jobs) * len(STEPS) * len(MODES))
     atomic(path, reg)
     return reg
 
 
 def analyze(root, plan):
     rows, summary = [], []
+    seeds = set(plan['seeds'])
+    archived_methods = {job['method'] for job in plan['references']}
+    methods = [method for method in ('FEQ', 'A', 'B', 'C') if method in archived_methods or method == 'C']
     for job in plan['references'] + plan['jobs']:
         cfg = Path(job['output']) / 'config.json'
         if not cfg.exists():
@@ -164,11 +203,11 @@ def analyze(root, plan):
         for code, _ in FAMILIES:
             for mode in MODES:
                 cell = dict(gamma=gamma, code=code, deployment=mode)
-                for method in ('FEQ', 'A', 'B', 'C'):
+                for method in methods:
                     pair = {r['seed']: r['success_pct'] for r in rows if r['method'] == method and
                             (r['gamma'], r['code'], r['deployment']) == (gamma, code, mode)}
-                    cell[method] = statistics.mean(pair.values()) if pair.keys() == {0, 1} else ''
-                    cell[method + '_seed_sd'] = statistics.stdev(pair.values()) if pair.keys() == {0, 1} else ''
+                    cell[method] = statistics.mean(pair.values()) if pair.keys() == seeds else ''
+                    cell[method + '_seed_sd'] = statistics.stdev(pair.values()) if pair.keys() == seeds else ''
                 summary.append(cell)
     folder = root / 'analysis'
     folder.mkdir(exist_ok=True)
@@ -197,6 +236,7 @@ def run(root):
     predecessor = Path(plan['predecessor_root'])
     assert sha(predecessor / 'registration.json') == plan['predecessor_registration_sha256']
     status_path = root / 'controller_status.json'
+    reused = sum(job['origin'] == 'archived' for job in plan['jobs'])
     with (root / 'controller.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         old = record(status_path) if status_path.exists() else {}
@@ -272,18 +312,19 @@ def run(root):
                     available = (q for q in queues[kind] if q[0] not in workers and q[0] not in failures)
                     for slot, task in zip(free_slots(plan, previous, workers, kind), available):
                         launch(kind, slot, task)
-            complete = trained == len(plan['jobs']) and evaluated == 6 * trained and not workers
+            complete = (trained == plan['expected_training']
+                        and evaluated == plan['expected_evaluations'] and not workers)
             phase = 'complete' if complete else 'stopping' if stopping else 'failed' if failures and not workers else 'running'
             if evaluated != last_evals:
                 cells = analyze(root, plan)
                 last_evals = evaluated
             if complete:
-                assert cells == 40
+                assert cells == len(plan['discounts']) * len(FAMILIES) * len(MODES)
             atomic(status_path, dict(phase=phase, pid=os.getpid(), birth=shared.birth(os.getpid()), workers=workers,
-                   attempts=attempts, failures=failures, training_complete=trained, expected_training=40,
-                   evaluations_complete=evaluated, expected_evaluations=240, active_training=sum(w['kind']=='train' for w in workers.values()),
+                   attempts=attempts, failures=failures, training_complete=trained, expected_training=plan['expected_training'],
+                   evaluations_complete=evaluated, expected_evaluations=plan['expected_evaluations'], active_training=sum(w['kind']=='train' for w in workers.values()),
                    active_evaluation=sum(w['kind']=='eval' for w in workers.values()), predecessor_training_complete=previous['training_complete'],
-                   predecessor_active_training=previous['active_training'], reused_training=4, time=time.time()))
+                   predecessor_active_training=previous['active_training'], reused_training=reused, time=time.time()))
             if phase in ('complete', 'failed') or (stopping and not workers):
                 return
             time.sleep(5)
@@ -291,10 +332,10 @@ def run(root):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('register', 'run', 'supervise', 'analyze'))
-    parser.add_argument('--root', type=Path, default=ROOT)
+    parser.add_argument('action', choices=('register', 'register-seed23', 'run', 'supervise', 'analyze'))
+    parser.add_argument('--root', type=Path)
     args = parser.parse_args()
-    root = args.root.resolve()
+    root = (args.root or (SEED23_ROOT if args.action == 'register-seed23' else ROOT)).resolve()
     if args.action == 'supervise':
         shared.SELF = SELF
         shared.supervise(root)
@@ -302,5 +343,7 @@ if __name__ == '__main__':
         run(root)
     elif args.action == 'register':
         print('Registered cells:', len(register(root)['jobs']))
+    elif args.action == 'register-seed23':
+        print('Registered cells:', len(register_seed23(root)['jobs']))
     else:
         print('C task/deployment cells with both seeds:', analyze(root, record(root / 'registration.json')))

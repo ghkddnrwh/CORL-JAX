@@ -7,9 +7,14 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
 
 def main():
-    root=Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026');steps=(800000,900000,1000000)
+    root=(DIAGNOSIS_ROOT / 'flow_iql_research_20261026');steps=(800000,900000,1000000)
     def scores(name):
         es=[json.loads(s) for s in (root/'runs'/name/'evaluations.jsonl').read_text().splitlines()]
         found=[next(e for e in es if e['step']==step) for step in steps]

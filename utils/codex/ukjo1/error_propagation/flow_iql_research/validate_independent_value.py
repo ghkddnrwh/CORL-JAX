@@ -12,6 +12,8 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 
 def equal_tree(a, b):
     aa, bb = map(jax.tree_util.tree_leaves, (a, b))
@@ -21,7 +23,7 @@ def equal_tree(a, b):
 
 
 def main():
-    out = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026/analysis')
+    out = DIAGNOSIS_ROOT / 'flow_iql_research_20261026/analysis'
     cfg = control.config_for(control.ENVIRONMENTS[4], discount=.999, width=8)
     initial = control.create(0, jnp.zeros((1, 4)), jnp.zeros((1, 2)), cfg, 'ifql')
     rng = np.random.RandomState(913)

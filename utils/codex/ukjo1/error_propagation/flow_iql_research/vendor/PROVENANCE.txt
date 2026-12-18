@@ -23,7 +23,7 @@ The exact observed package versions, GPU driver/runtime settings, supplied-code
 translation audit, current installed OGBench code/assets and current raw dataset
 file hashes are recorded under:
 
-  logs/diagnosis/flow_iql_research_20261026/analysis/reproduction_environment_v1/
+  logs/archive/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026/analysis/reproduction_environment_v1/
 
 The architecture/loss/update/configuration alignment is to the supplied official
 code and paper settings. It is not a claim of bitwise paper-environment

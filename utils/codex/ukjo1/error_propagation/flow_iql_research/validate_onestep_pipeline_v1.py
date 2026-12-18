@@ -6,9 +6,11 @@ import time
 from utils.codex.ukjo1.error_propagation.flow_iql_research import watch_onestep_deploy_v1 as watch
 from utils.codex.ukjo1.error_propagation.flow_iql_research import onestep_deploy_core_v1 as core
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 
 def main():
-    root=Path('logs/diagnosis/finite_mean_onestep_20261031').resolve();output=root/'analysis/controller_validation_v1.json'
+    root=(DIAGNOSIS_ROOT / 'finite_mean_onestep_20261031').resolve();output=root/'analysis/controller_validation_v1.json'
     assert not output.exists();plan=json.loads((root/'registration_v1.json').read_text());verifier=watch.Verifier(plan)
     actual=[]
     for recipe in ('bank_bc','fqln_a1'):

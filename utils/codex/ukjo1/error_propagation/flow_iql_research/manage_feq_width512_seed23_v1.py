@@ -16,7 +16,9 @@ from utils.codex.ukjo1.error_propagation.flow_iql_research.default_gamma_pair_n9
     FAMILIES, PREFIX, STEPS, atomic, audit_config, audit_evaluation, sha, write_csv,
 )
 
-ROOT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_width512_default10_g995_g999_seed23_20261128_v1')
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
+ROOT = DIAGNOSIS_ROOT / 'feq_width512_default10_g995_g999_seed23_20261128_v1'
 PARENT = scheduler.ROOT
 MODULE = PREFIX + 'manage_feq_width512_seed23_v1'
 CHANGED = ('cube1', 'cube2', 'puzzle3', 'puzzle4', 'scene')

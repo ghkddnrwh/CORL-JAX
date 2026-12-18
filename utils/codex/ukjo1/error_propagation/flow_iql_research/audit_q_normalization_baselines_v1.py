@@ -9,15 +9,19 @@ import json
 from pathlib import Path
 import statistics
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT, LOG_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT, LOG_ROOT
+
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main():
-    workspace = next(p for p in Path(__file__).resolve().parents if (p / '.git').exists())
-    logs = workspace / 'logs/codex/ukjo1/error_propagation/diagnosis'
-    output = workspace / 'logs/codex/ukjo1/error_propagation/reports/q_normalization_literature_20261120'
+    logs = DIAGNOSIS_ROOT
+    output = LOG_ROOT / 'reports/q_normalization_literature_20261120'
     output.mkdir(parents=True, exist_ok=True)
     controls = []
     for gamma, study, registration in (

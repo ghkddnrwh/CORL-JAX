@@ -67,10 +67,6 @@ def main():
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, destination)
         assert sha(destination) == sources[path]
-    alias = workspace / 'logs/diagnosis/finite_mean_gamma0995_n9_9task_2seed_20261119_v2'
-    if not alias.exists():
-        alias.symlink_to(root, target_is_directory=True)
-    assert alias.resolve() == root
     text = ['사용자 수정 반영: gamma=.995 N=9, 신규9환경 x seed0/1 =18설정.',
         '현재 설정은 registration_v2.json. v1의40설정 계획은 변경 전 이력으로만 보존한다.',
         'AntMaze Giant는 동일 gamma/N/expectile의 seed0/1이 이미 완료되어 신규 실행·집계에서 제외한다.',
@@ -82,7 +78,7 @@ def main():
         '진행 상태: controller_status.json. 물리 경로의4seed 명칭은 기존 학습 경로를 유지하기 위한 역사적 명칭이다.']
     (root / 'CURRENT_SCOPE_KO_v2.txt').write_text('\n'.join(text) + '\n')
     print(json.dumps(dict(training_seeds=[0, 1], environments=9, total_training=18,
-        cancelled_seed_2_3=20, excluded_completed_environment='AntMaze Giant', alias=str(alias)), indent=2))
+        cancelled_seed_2_3=20, excluded_completed_environment='AntMaze Giant', root=str(root)), indent=2))
 
 
 if __name__ == '__main__':

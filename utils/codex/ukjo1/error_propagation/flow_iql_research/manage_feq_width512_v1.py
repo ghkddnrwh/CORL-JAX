@@ -20,9 +20,11 @@ from utils.codex.ukjo1.error_propagation.flow_iql_research.default_gamma_pair_n9
     FAMILIES, PREFIX, STEPS, atomic, audit_config, audit_evaluation, sha, write_csv,
 )
 
-ROOT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_width512_default10_g995_g999_seed01_20261127_v1')
-BASELINE = Path('logs/codex/ukjo1/error_propagation/diagnosis/finite_mean_default10_gamma_pair_n9_seed0123_20261124_v1')
-OTHER = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_actor_fql_cvae_g0995_20261125_v1')
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
+ROOT = DIAGNOSIS_ROOT / 'feq_width512_default10_g995_g999_seed01_20261127_v1'
+BASELINE = DIAGNOSIS_ROOT / 'finite_mean_default10_gamma_pair_n9_seed0123_20261124_v1'
+OTHER = DIAGNOSIS_ROOT / 'feq_actor_fql_cvae_g0995_20261125_v1'
 TRAIN_MODULE = PREFIX + 'train_feq_width512_v1'
 EVAL_MODULE = PREFIX + 'evaluate_feq_width512_v1'
 THIS_MODULE = PREFIX + 'manage_feq_width512_v1'

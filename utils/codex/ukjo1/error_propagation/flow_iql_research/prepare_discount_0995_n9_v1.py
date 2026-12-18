@@ -8,6 +8,8 @@ import shutil
 from utils.codex.ukjo1.error_propagation.flow_iql_research import discount_0995_n9_core_v1 as core
 from utils.codex.ukjo1.error_propagation.flow_iql_research.analyze_discount_0995_n9_v1 import sha, atomic
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -21,7 +23,7 @@ def main():
     assert numerical['status'] == 'PASS'
     controller_validation = json.loads((root / 'analysis/controller_validation_v1.json').read_text())
     assert controller_validation['status'] == 'PASS'
-    old_root = (workspace / 'logs/diagnosis/finite_mean_sample_budget_20261108').resolve()
+    old_root = (DIAGNOSIS_ROOT / 'finite_mean_sample_budget_20261108').resolve()
     old_plan = json.loads((old_root / 'registration_v1.json').read_text())
     envs = old_plan['environments']
     assert set(envs) == set(core.ENVIRONMENTS) and len(envs) == 10
@@ -37,7 +39,7 @@ def main():
         assert bound[1] == dataset['return_upper'] == 0.
         declared_bounds[env] = list(bound)
         dataset_references[str(dataset_path)] = sha(dataset_path)
-    giant_root = (workspace / 'logs/diagnosis/finite_mean_giant_gamma_tau_20261107').resolve()
+    giant_root = (DIAGNOSIS_ROOT / 'finite_mean_giant_gamma_tau_20261107').resolve()
     assert json.loads((giant_root / 'analysis/summary_final_v1.json').read_text())['complete']
     sources = {str(p): sha(p) for p in core.source_paths()}
     for prefix in ('train', 'evaluate', 'run', 'analyze', 'prepare', 'validate'):
@@ -145,10 +147,6 @@ def main():
         'python -m utils.codex.ukjo1.error_propagation.flow_iql_research.run_discount_0995_n9_v1 --root ' + str(root),
         '완료 후 analysis/task_seed_results_final_v1.csv와 task_results_mean_sd_final_v1.csv를 확인한다.']
     (root / 'REPRODUCE_AND_SCOPE_KO_v1.txt').write_text('\n'.join(text) + '\n')
-    link = workspace / 'logs/diagnosis' / root.name
-    if not link.exists():
-        link.symlink_to(root, target_is_directory=True)
-    assert link.resolve() == root
     print(json.dumps(dict(root=str(root), new_training_runs=38, reused_training_runs=2, total_cells=40,
                           evaluation_points=240, episodes=12000), indent=2), flush=True)
 

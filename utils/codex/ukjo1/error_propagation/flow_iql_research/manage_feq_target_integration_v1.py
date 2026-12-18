@@ -8,8 +8,10 @@ import time
 from utils.codex.ukjo1.error_propagation.flow_iql_research import manage_feq_flow_pretrain_v1 as engine
 from utils.codex.ukjo1.error_propagation.flow_iql_research.default_gamma_pair_n9_v1 import PREFIX, STEPS, atomic, sha, write_csv
 
-ROOT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_target_integration_g0999_seed01_20261203_v1')
-PARENT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_learned_v_target_ablation_g0999_seed01_20261129_v1')
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
+ROOT = DIAGNOSIS_ROOT / 'feq_target_integration_g0999_seed01_20261203_v1'
+PARENT = DIAGNOSIS_ROOT / 'feq_learned_v_target_ablation_g0999_seed01_20261129_v1'
 CODES = ('cube2', 'puzzle4', 'hmm', 'scene')
 SELF = PREFIX + 'manage_feq_target_integration_v1'
 

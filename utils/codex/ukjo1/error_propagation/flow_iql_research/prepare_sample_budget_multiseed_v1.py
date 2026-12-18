@@ -9,6 +9,11 @@ import shutil
 import subprocess
 import sys
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
 
 def sha(path):
     result = hashlib.sha256()
@@ -31,10 +36,10 @@ def write_csv(path, rows):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--root', type=Path, default=Path('/data/sda2/ukjo1/finite_mean_sample_budget_multiseed_20261115'))
+    parser.add_argument('--root', type=Path, default=(DIAGNOSIS_ROOT / 'finite_mean_sample_budget_multiseed_20261115'))
     args = parser.parse_args()
     workspace = next(parent for parent in Path(__file__).resolve().parents if (parent / '.git').exists())
-    old_root = (workspace / 'logs/diagnosis/finite_mean_sample_budget_20261108').resolve()
+    old_root = (DIAGNOSIS_ROOT / 'finite_mean_sample_budget_20261108').resolve()
     root = args.root.resolve()
     assert not (root / 'registration_v1.json').exists(), 'Study already registered'
     old_plan = json.loads((old_root / 'registration_v1.json').read_text())
@@ -70,7 +75,7 @@ def main():
             if 'evaluation_directory' not in job:
                 job['evaluation_directory'] = str(old_root / 'evaluations' / job['id'])
             reused.append(job)
-    target_root = Path('/data/sda2/ukjo1/finite_mean_target_ablation_20261105')
+    target_root = DIAGNOSIS_ROOT / 'finite_mean_target_ablation_20261105'
     for env in envs:
         tag = tags[env]
         recipe = 'ant_min_clip' if env.startswith('antmaze-') else 'mean_clip'
@@ -194,10 +199,6 @@ def main():
             '완료 분석: analysis/task_seed_results_final_v1.csv, task_results_mean_sd_final_v1.csv, macro_results_mean_sd_final_v1.csv.',
             '선택된4환경의 기술통계다. 전체10환경 평균이나 모든환경의 최적 N으로 확대 해석하지 않는다.']
     (root / 'REPRODUCE_AND_SCOPE_KO_v1.txt').write_text('\n'.join(text) + '\n')
-    link = workspace / 'logs/diagnosis/finite_mean_sample_budget_multiseed_20261115'
-    if not link.exists():
-        link.symlink_to(root, target_is_directory=True)
-    assert link.resolve() == root
     print(json.dumps(dict(root=str(root), selected_environments=envs, new_training_runs=len(jobs),
                          reused_training_runs=len(reused), total_cells=84, regression='PASS'), indent=2))
 

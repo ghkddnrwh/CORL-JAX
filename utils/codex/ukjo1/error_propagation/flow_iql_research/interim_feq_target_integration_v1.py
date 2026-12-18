@@ -10,7 +10,12 @@ import subprocess
 import sys
 import time
 
-ROOT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_target_integration_g0999_seed01_20261203_v1')
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
+ROOT = DIAGNOSIS_ROOT / 'feq_target_integration_g0999_seed01_20261203_v1'
 MODULE = 'utils.codex.ukjo1.error_propagation.flow_iql_research.interim_feq_target_integration_v1'
 STEP = 300000
 

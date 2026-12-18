@@ -15,6 +15,8 @@ import jax.numpy as jnp
 import numpy as np
 import ogbench
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 
 def difference(a, b):
     aa, bb = map(jax.tree_util.tree_leaves, (a, b))
@@ -25,7 +27,7 @@ def difference(a, b):
 
 
 def main():
-    root = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026')
+    root = DIAGNOSIS_ROOT / 'flow_iql_research_20261026'
     names = ['p1_pz3_ifql_c0_bounded_v2_g999_t90_s0',
              'm1_pz3_gaussian_bc_bounded_v2_g999_t90_s0',
              'm1_pz3_mixture_bc_bounded_v2_g999_t90_s0']

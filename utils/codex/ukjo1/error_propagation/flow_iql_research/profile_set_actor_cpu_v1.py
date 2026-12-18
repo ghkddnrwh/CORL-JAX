@@ -10,9 +10,11 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 
 def main():
-    root=Path('logs/diagnosis/finite_mean_onestep_20261031').resolve();output=root/'analysis/set_actor_preliminary_CPU_timing_v1.json'
+    root=(DIAGNOSIS_ROOT / 'finite_mean_onestep_20261031').resolve();output=root/'analysis/set_actor_preliminary_CPU_timing_v1.json'
     assert not output.exists()and all(d.platform=='cpu'for d in jax.devices())
     rows=[]
     for tag,environment in [('ant',flat.ENVIRONMENTS[0]),('cubed',flat.ENVIRONMENTS[5])]:

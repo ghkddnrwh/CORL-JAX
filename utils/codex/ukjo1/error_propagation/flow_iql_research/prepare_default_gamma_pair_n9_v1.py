@@ -13,6 +13,8 @@ import shutil
 from utils.codex.ukjo1.error_propagation.flow_iql_research.default_gamma_pair_n9_v1 import (
     PREFIX, STUDY, FAMILIES, STEPS, sha, atomic, write_csv, assert_matrix, audit_config, audit_evaluation)
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT, LOG_ROOT
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -21,9 +23,8 @@ def main():
     root = args.root.resolve()
     assert not (root / 'registration_v1.json').exists()
     workspace = next(p for p in Path(__file__).resolve().parents if (p / '.git').exists())
-    logbase = workspace / 'logs/codex/ukjo1/error_propagation/diagnosis'
-    reports = workspace / ('logs/codex/ukjo1/error_propagation/reports/diagnosis/'
-                           'finite_mean_gamma0995_n9_9task_2seed_20261119_v2/analysis')
+    logbase = DIAGNOSIS_ROOT
+    reports = LOG_ROOT / 'reports/diagnosis/finite_mean_gamma0995_n9_9task_2seed_20261119_v2/analysis'
     folder = Path(__file__).resolve().parent
     base = importlib.import_module(PREFIX + 'sample_budget_core_v1')
     sources, evidence, references = {}, {}, {}

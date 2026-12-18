@@ -13,6 +13,11 @@ import time
 import zipfile
 import ogbench
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
 
 ENVS = (
     'antmaze-large-navigate-singletask-v0',
@@ -49,7 +54,7 @@ def fingerprint(job):
 
 
 def main():
-    root = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026')
+    root = DIAGNOSIS_ROOT / 'flow_iql_research_20261026'
     dataset_dir = Path(ogbench.make_env_and_datasets.__globals__['DEFAULT_DATASET_DIR']).expanduser()
     jobs = []
     for environment in ENVS:

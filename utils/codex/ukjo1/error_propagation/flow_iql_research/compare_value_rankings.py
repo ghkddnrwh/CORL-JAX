@@ -15,9 +15,11 @@ import jax.numpy as jnp
 import numpy as np
 import ogbench
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 
 def main():
-    root = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026')
+    root = DIAGNOSIS_ROOT / 'flow_iql_research_20261026'
     runs = [root/'runs/w1_scene_official_g999_t90_s0',
             root/'runs/p1_scene_ifql_c0_bounded_v2_g999_t90_s0']
     _, _, validation = ogbench.make_env_and_datasets('scene-play-singletask-v0')

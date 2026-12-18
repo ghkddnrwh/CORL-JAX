@@ -10,9 +10,11 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 
 def main():
-    root=Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026/analysis')
+    root=DIAGNOSIS_ROOT / 'flow_iql_research_20261026/analysis'
     source=Path('algorithms/uk_offline/basic/propagation/fql')
     vendor=Path(core.__file__).parent/'vendor'
     for name in json.loads((vendor/'provenance.json').read_text()):

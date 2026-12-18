@@ -19,8 +19,10 @@ from utils.codex.ukjo1.error_propagation.flow_iql_research.default_gamma_pair_n9
     FAMILIES, PREFIX, STEPS, atomic, audit_config, sha, write_csv,
 )
 
-ROOT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_actor_fql_cvae_g0995_20261125_v1')
-BASELINE = Path('logs/codex/ukjo1/error_propagation/diagnosis/finite_mean_default10_gamma_pair_n9_seed0123_20261124_v1')
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
+ROOT = DIAGNOSIS_ROOT / 'feq_actor_fql_cvae_g0995_20261125_v1'
+BASELINE = DIAGNOSIS_ROOT / 'finite_mean_default10_gamma_pair_n9_seed0123_20261124_v1'
 PUBLIC_FQL_ALPHA = dict(aml=10., amg=10., hmm=30., hml=30., soccer=10.,
                         cube1=300., cube2=300., puzzle3=1000., puzzle4=1000., scene=300.)
 

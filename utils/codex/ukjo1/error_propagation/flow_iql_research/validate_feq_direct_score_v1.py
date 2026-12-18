@@ -10,7 +10,9 @@ import jax.numpy as jnp
 import numpy as np
 import flax.serialization as serial
 
-ROOT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_direct_score_g0999_seed01_20261204_v1/validation')
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
+ROOT = DIAGNOSIS_ROOT / 'feq_direct_score_g0999_seed01_20261204_v1/validation'
 ROOT.mkdir(parents=True, exist_ok=True)
 
 def same(a,b):

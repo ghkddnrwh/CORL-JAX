@@ -7,6 +7,11 @@ import json
 from pathlib import Path
 import statistics
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
 STEPS = (800000, 900000, 1000000)
 LABELS = ('AntMaze Large', 'HumanoidMaze Medium', 'HumanoidMaze Large', 'AntSoccer',
           'Cube Single', 'Cube Double', 'Puzzle 3×3', 'Puzzle 4×4', 'Scene', 'AntMaze Giant')
@@ -28,9 +33,8 @@ def main():
     parser.add_argument('--root', type=Path, required=True)
     args = parser.parse_args()
     root = args.root.resolve()
-    workspace = next(parent for parent in Path(__file__).resolve().parents if (parent / '.git').exists())
-    old = (workspace / 'logs/codex/ukjo1/error_propagation/diagnosis/finite_mean_target_ablation_20261105').resolve()
-    giant = (workspace / 'logs/codex/ukjo1/error_propagation/diagnosis/finite_mean_giant_gamma_tau_20261107').resolve()
+    old = (DIAGNOSIS_ROOT / 'finite_mean_target_ablation_20261105').resolve()
+    giant = (DIAGNOSIS_ROOT / 'finite_mean_giant_gamma_tau_20261107').resolve()
     old_plan = json.loads((old / 'registration_v1.json').read_text())
     new_plan = json.loads((root / 'registration_v2.json').read_text())
     environments = old_plan['environments']

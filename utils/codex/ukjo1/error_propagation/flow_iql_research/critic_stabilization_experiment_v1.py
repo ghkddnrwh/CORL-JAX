@@ -11,12 +11,14 @@ import time
 
 from utils.codex.ukjo1.error_propagation.flow_iql_research.diagnose_sample_budget_components_v1 import atomic, sha
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 PROJECT = next(parent for parent in Path(__file__).resolve().parents if (parent / '.git').exists())
 
 
 def prepare(root):
     from utils.codex.ukjo1.error_propagation.flow_iql_research import critic_stabilization_core_v1 as core
-    oldroot = PROJECT / 'logs/diagnosis/finite_mean_sample_budget_multiseed_20261115'
+    oldroot = DIAGNOSIS_ROOT / 'finite_mean_sample_budget_multiseed_20261115'
     oldpath = oldroot / 'registration_v1.json'
     old = json.loads(oldpath.read_text())
     cases, jobs, hashes = [], [], {}

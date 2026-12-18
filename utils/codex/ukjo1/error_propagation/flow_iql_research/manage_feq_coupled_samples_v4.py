@@ -41,9 +41,8 @@ def stage(root, extension):
     for name in ('functional.json', 'full_width_gpu.json'):
         check = json.loads((extension / 'validation' / name).read_text())
         assert check['status'] == 'pass' and check['core_sha256'] == sha(core.__file__)
-    artifacts = Path('/data/sda2/ukjo1/codex/error_propagation') / extension.relative_to(Path.cwd())
-    artifacts.mkdir(parents=True, exist_ok=True)
-    assert shutil.disk_usage(artifacts).free > 80 * 1024**3
+    extension.mkdir(parents=True, exist_ok=True)
+    assert shutil.disk_usage(extension).free > 80 * 1024**3
     jobs = []
     for code, environment in FAMILIES:
         for gamma, tag in ((.995, '995'), (.999, '999')):
@@ -57,7 +56,7 @@ def stage(root, extension):
                     assert cfg['actor_hidden_dims'] == cfg['value_hidden_dims'] == (512,) * 4
                     assert cfg['batch_size'] == 256 and cfg['expectile'] == .9 and cfg['tau'] == .005
                     assert cfg['backup_Q_aggregation'] == ('min' if environment.startswith('antmaze-') else 'mean')
-                    output = artifacts / 'runs' / name
+                    output = extension / 'runs' / name
                     assert not (output / 'config.json').exists(), output
                     jobs.append(dict(id=name, method=f'coupled_n{n}', recipe=f'g{tag}_n{n}', code=code,
                         environment=environment, gamma=gamma, n=n, seed=seed, bootstrap_samples=n,
@@ -88,7 +87,7 @@ def stage(root, extension):
         gamma=[.995, .999], seeds=[0, 1], sample_counts=[1, 3], MDN_components='equals_N',
         jobs=jobs, expected_training=80, expected_evaluations=480,
         source_sha256={str(path): sha(path) for path in core.source_paths()},
-        scheduler_source_sha256=plan['scheduler_source_sha256'], artifact_root=str(artifacts),
+        scheduler_source_sha256=plan['scheduler_source_sha256'], artifact_root=str(extension),
         scheduler='Parent v4 controller owns all slots; do not start a second controller here.',
         N1_semantics='One-sample expectile equals its Q; Lean has no candidate competition; K1 location-only actor deployment is deterministic.',
         held_seed23_extension=original['held_extension'], phase='staged'))

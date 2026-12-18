@@ -29,9 +29,8 @@ def stage(root, extension):
     for path, digest in {**original['source_sha256'], **original['scheduler_source_sha256']}.items():
         assert sha(path) == digest, path
     extension.mkdir(parents=True, exist_ok=True)
-    artifacts = Path('/data/sda2/ukjo1/codex/error_propagation') / extension.relative_to(Path.cwd())
-    artifacts.mkdir(parents=True, exist_ok=True)
-    assert shutil.disk_usage(artifacts).free > 40 * 1024**3
+    extension.mkdir(parents=True, exist_ok=True)
+    assert shutil.disk_usage(extension).free > 40 * 1024**3
     jobs = []
     for code, environment in FAMILIES:
         for n in (6, 12):
@@ -45,7 +44,7 @@ def stage(root, extension):
                 saved = json.loads((Path(previous['output']) / 'config.json').read_text())['identity']
                 assert json.loads(json.dumps(cfg)) == saved['config']
                 assert saved['steps'] == 1000000
-                output = artifacts / 'runs' / name
+                output = extension / 'runs' / name
                 assert not (output / 'config.json').exists(), output
                 jobs.append(dict(id=name, method=f'coupled_n{n}', recipe=f'g995_n{n}', code=code,
                     environment=environment, gamma=.995, n=n, seed=seed, bootstrap_samples=n,
@@ -112,7 +111,7 @@ def stage(root, extension):
         jobs=jobs, reference_n9=references, expected_training=40, expected_evaluations=240,
         source_sha256=plan['source_sha256'], scheduler_source_sha256=plan['scheduler_source_sha256'],
         scheduler='Parent v3 controller owns all slots; do not start a second controller here.',
-        artifact_root=str(artifacts), phase='staged'))
+        artifact_root=str(extension), phase='staged'))
     (extension / 'source').mkdir(exist_ok=True)
     for source in [__file__, frozen.__file__]:
         shutil.copyfile(source, extension / 'source' / Path(source).name)

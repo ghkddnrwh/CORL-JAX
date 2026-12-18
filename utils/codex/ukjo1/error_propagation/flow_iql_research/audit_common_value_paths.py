@@ -5,6 +5,11 @@ from pathlib import Path
 import pickle
 import numpy as np
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
 
 def compare(a, b):
     if isinstance(a, dict):
@@ -22,7 +27,7 @@ def compare(a, b):
 
 
 def main():
-    root = Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026')
+    root = DIAGNOSIS_ROOT / 'flow_iql_research_20261026'
     groups = []
     for short, step in (('scene', 800000), ('scene', 900000), ('scene', 1000000), ('pz3', 600000)):
         ids = [f'p1_{short}_ifql_c0_bounded_v2_g999_t90_s0',

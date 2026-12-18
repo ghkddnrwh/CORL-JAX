@@ -1,7 +1,7 @@
 """Prepare and verify a reproducible OGBench suite for the existing scheduler.
 
 Example (creates files; launch run_suite.sh when the GPUs are available):
-  python -m utils.codex.ukjo1.error_propagation.propagation_research.suite logs/my_iql_suite \
+  python -m utils.codex.ukjo1.error_propagation.propagation_research.suite logs/archive/codex/ukjo1/error_propagation/diagnosis/my_iql_suite \
       --profile bounded_v2 --discount .999 --seeds 0 1 2
 """
 

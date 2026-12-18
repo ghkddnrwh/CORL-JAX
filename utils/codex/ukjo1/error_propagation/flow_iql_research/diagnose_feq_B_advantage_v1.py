@@ -14,9 +14,11 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
 
-ROOT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_B_advantage_g0999_20261203_v1')
-PARENT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_learned_v_target_ablation_g0999_seed01_20261129_v1')
+
+ROOT = DIAGNOSIS_ROOT / 'feq_B_advantage_g0999_20261203_v1'
+PARENT = DIAGNOSIS_ROOT / 'feq_learned_v_target_ablation_g0999_seed01_20261129_v1'
 
 
 def atomic(path, value):

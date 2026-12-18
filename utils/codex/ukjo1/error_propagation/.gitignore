@@ -1,4 +1,4 @@
-# Research implementation lives here; output belongs in logs/codex/ukjo1/error_propagation/.
+# Research implementation lives here; output belongs in logs/archive/codex/ukjo1/error_propagation/.
 __pycache__/
 *.py[cod]
 reports/

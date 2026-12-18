@@ -9,6 +9,11 @@ import sys
 import time
 from types import SimpleNamespace
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
 PROJECT = next(parent for parent in Path(__file__).resolve().parents if (parent / '.git').exists())
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
@@ -31,7 +36,7 @@ def atomic(path, value):
 
 
 def prepare(output):
-    root = PROJECT / 'logs/codex/ukjo1/error_propagation/diagnosis/finite_mean_sample_budget_multiseed_20261115'
+    root = DIAGNOSIS_ROOT / 'finite_mean_sample_budget_multiseed_20261115'
     prior_path = root / 'registration_v1.json'
     prior = json.loads(prior_path.read_text())
     hm = 'humanoidmaze-medium-navigate-singletask-v0'

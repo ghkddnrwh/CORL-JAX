@@ -1,5 +1,6 @@
 """CPU50 paired lean-best9 and actor-location target-ablation evaluation."""
 import argparse
+from .log_paths import verify_run_sources
 import hashlib
 import json
 from pathlib import Path
@@ -24,7 +25,7 @@ def sha(path):
     return result.hexdigest()
 
 
-def main():
+def main(*, core=core, learned_value=core.learned_value):
     parser=argparse.ArgumentParser()
     parser.add_argument('--run',type=Path,required=True);parser.add_argument('--step',type=int,required=True)
     parser.add_argument('--mode',choices=('actor','lean'),required=True)
@@ -36,7 +37,7 @@ def main():
     if args.episodes==50:assert not args.implementation_only
     if args.episodes==10 and args.step not in (100000,300000):assert args.implementation_only
     conf=json.loads((args.run/'config.json').read_text());identity=conf['identity']
-    for path,digest in conf['source_sha256'].items():assert sha(path)==digest,path
+    verify_run_sources(args.run, conf['source_sha256'])
     checkpoint=args.run/f'checkpoint_{args.step}.pkl';digest=sha(checkpoint)
     artifact_path=args.run/f'actor_{args.step}.pkl'
     with artifact_path.open('rb') as stream:artifact=pickle.load(stream)
@@ -56,7 +57,7 @@ def main():
         for key in ('actor_hidden_dims','value_hidden_dims'):cfg[key]=tuple(cfg[key])
         template=core.create(identity['seed'],jnp.zeros((1,metadata['observation_dim'])),jnp.zeros((1,metadata['action_dim'])),cfg,identity['recipe'])
         state=flax.serialization.from_state_dict(template,saved['state'])
-        assert int(state.base.q_updates)==int(state.actor_updates)==args.step and int(state.base.v_updates)==(args.step if core.learned_value(identity['recipe']) else 0)
+        assert int(state.base.q_updates)==int(state.actor_updates)==args.step and int(state.base.v_updates)==(args.step if learned_value(identity['recipe']) else 0)
         assert all(np.isfinite(np.asarray(v)).all()for v in jax.tree_util.tree_leaves(state))
         policy=core.make_teacher_policy(state);payload=core.lean.policy_parameters(state.base)
         learned_model_trees_loaded=['same_checkpoint_BC_flow','same_checkpoint_critic']

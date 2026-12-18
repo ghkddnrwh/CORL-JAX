@@ -15,9 +15,11 @@ from utils.codex.ukjo1.error_propagation.flow_iql_research.default_gamma_pair_n9
     FAMILIES, PREFIX, STEPS, atomic, sha, write_csv,
 )
 
-ROOT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_learned_v_target_ablation_g0995_seed01_20261201_v1')
-BASELINE = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_width512_default10_g995_g999_seed01_20261127_v1')
-OTHER = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_learned_v_target_ablation_g0999_seed01_20261129_v1')
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
+ROOT = DIAGNOSIS_ROOT / 'feq_learned_v_target_ablation_g0995_seed01_20261201_v1'
+BASELINE = DIAGNOSIS_ROOT / 'feq_width512_default10_g995_g999_seed01_20261127_v1'
+OTHER = DIAGNOSIS_ROOT / 'feq_learned_v_target_ablation_g0999_seed01_20261129_v1'
 TRAIN = PREFIX + 'train_feq_learned_v_target_g995_v1'
 EVAL = PREFIX + 'evaluate_feq_learned_v_target_g995_v1'
 SELF = PREFIX + 'manage_feq_learned_v_target_g995_v1'

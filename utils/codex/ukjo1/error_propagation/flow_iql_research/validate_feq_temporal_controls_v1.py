@@ -3,6 +3,8 @@ from utils.codex.ukjo1.error_propagation.flow_iql_research import feq_temporal_c
 from utils.codex.ukjo1.error_propagation.flow_iql_research import feq_learned_v_target_core_v1 as b
 import jax, jax.numpy as jnp, numpy as np, flax.serialization as serial
 import json, hashlib
+
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
 cfg=c.config_for('cube-double-play-singletask-v0','feq9')
 cfg.update(actor_hidden_dims=(32,)*4,value_hidden_dims=(32,)*4,batch_size=8)
 rng=np.random.RandomState(12)
@@ -45,5 +47,5 @@ for recipe,mod,old_recipe in [('feq9',c.reference,'g999_w512_n9'),('B',b,'g999_w
  new,_=scan(init(recipe),{k:v[:1] for k,v in batches.items()})
  e=maxdiff(old.base.agent.network.params,new.base.agent.network.params);assert e<1e-5,e;errors[recipe]=e
 report=dict(core_sha256=hashlib.sha256(Path(c.__file__).read_bytes()).hexdigest(), status='pass',updates_per_method=100,methods=list(c.RECIPES),flow_bitwise_equal=True,rng_bitwise_equal=True,resume_exact=True,ring_boundary_correct=True,identical_history_matches_direct_expectile=True,critic_schedule_correct=True,first_update_max_difference=errors,scope='CPU functional validation, width32 batch8; not performance evidence')
-Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_temporal_controls_g0999_seed01_20261204_v1/validation/functional.json').write_text(json.dumps(report,indent=2)+'\n')
+(DIAGNOSIS_ROOT / 'feq_temporal_controls_g0999_seed01_20261204_v1/validation/functional.json').write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report),flush=True)

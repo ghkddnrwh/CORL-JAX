@@ -10,9 +10,11 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 
 def main():
-    root=Path('logs/diagnosis/finite_mean_onestep_20261031').resolve();output=root/'analysis/set_actor_implementation_validation_v1.json'
+    root=(DIAGNOSIS_ROOT / 'finite_mean_onestep_20261031').resolve();output=root/'analysis/set_actor_implementation_validation_v1.json'
     assert not output.exists();obs=jnp.asarray([[.1,.2,-.1],[.3,-.2,.4]],jnp.float32);act=jnp.asarray([[.2,-.1],[-.4,.3]],jnp.float32)
     batch=dict(observations=obs,actions=act,next_observations=obs*.9,rewards=jnp.full((2,),-1.),masks=jnp.ones((2,)))
     rows=[]

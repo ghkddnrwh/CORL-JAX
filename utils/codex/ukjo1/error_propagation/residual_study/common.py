@@ -8,7 +8,9 @@ from pathlib import Path
 
 import numpy as np
 
-BASE_ROOT = Path("logs/codex/ukjo1/error_propagation/diagnosis/feq_residual_intervention_20261212_v1").resolve()
+from ..flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
+BASE_ROOT = (DIAGNOSIS_ROOT / 'feq_residual_intervention_20261212_v1').resolve()
 GAMMA = float(os.environ.get("FEQ_RESIDUAL_DISCOUNT","0.999"))
 ARCHIVES = {.999:"feq_learned_v_target_ablation_g0999_seed01_20261129_v1",
             .995:"feq_learned_v_target_ablation_g0995_seed01_20261201_v1"}

@@ -13,9 +13,10 @@ import time
 from utils.codex.ukjo1.error_propagation.flow_iql_research import manage_feq_learned_v_target_g995_v1 as shared
 from utils.codex.ukjo1.error_propagation.flow_iql_research.default_gamma_pair_n9_v1 import PREFIX, STEPS, atomic, sha, write_csv
 
-ROOT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_temporal_controls_g0999_seed01_20261204_v1')
-PREVIOUS = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_target_integration_g0999_seed01_20261203_v1')
-ARTIFACTS = Path('/data/sda2/ukjo1/codex/error_propagation/logs/codex/ukjo1/error_propagation/diagnosis/feq_temporal_controls_g0999_seed01_20261204_v1')
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
+ROOT = DIAGNOSIS_ROOT / 'feq_temporal_controls_g0999_seed01_20261204_v1'
+PREVIOUS = DIAGNOSIS_ROOT / 'feq_target_integration_g0999_seed01_20261203_v1'
 SELF = PREFIX + 'manage_feq_temporal_controls_v1'
 TRAIN = PREFIX + 'train_feq_temporal_controls_v1'
 EVAL = PREFIX + 'evaluate_feq_temporal_controls_v1'
@@ -35,8 +36,7 @@ def register(root):
     old_status = json.loads((PREVIOUS / 'controller_status.json').read_text())
     predecessor_slots = {str(w['slot']): w['output'] for w in old_status['workers'].values() if w['kind'] == 'train'}
     assert len(predecessor_slots) == 16, 'Audit predecessor slots again before registering'
-    ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    assert shutil.disk_usage(ARTIFACTS).free > 40 * 1024**3
+    assert shutil.disk_usage(root).free > 40 * 1024**3
     jobs = []
     for code in ('cube2', 'puzzle4', 'hmm', 'scene'):
         for seed in (0, 1):
@@ -45,7 +45,7 @@ def register(root):
             for recipe in recipes:
                 name = f'{recipe}_{code}_s{seed}'
                 jobs.append(dict(id=name, method=recipe, recipe=recipe, code=code, seed=seed,
-                    environment=reference['environment'], gamma=.999, output=str(ARTIFACTS / 'runs' / name),
+                    environment=reference['environment'], gamma=.999, output=str(root / 'runs' / name),
                     evaluation_directory=str(root / 'evaluations' / name)))
     assert len(jobs) == 32
     sources = {str(p): sha(p) for p in core.source_paths()}
@@ -66,7 +66,7 @@ def register(root):
         evaluation_steps=STEPS, episodes=50, first_episode_seed=42,
         aggregation='Within-seed mean of800K/900K/1M; then two-seed mean/sample SD',
         jobs=jobs, source_sha256=sources, created=time.time(),
-        artifact_root=str(ARTIFACTS), storage_reason='Repository SSD has less than5GB free; physical checkpoints on spacious data volume, no symlink',
+        artifact_root=str(root), storage_reason='Store checkpoints and evaluations together in the experiment directory',
         predecessor_slots=predecessor_slots, predecessor_root=str(PREVIOUS.resolve()),
         train_slots=[[gpu, local] for local in range(8) for gpu in (0,1)],
         train_cpus=[list(range(i*4,i*4+4)) for i in range(16)],
@@ -76,7 +76,7 @@ def register(root):
                'Temporal4 uses four Q forward evaluations per9Flowactions; not equal compute.',
                'V_root9 changes objective and curvature, so it is not a pure time-averaging intervention.',
                'All five rules use one dynamic training graph; actual Flow parameter equality audited at checkpoints.']))
-    print(json.dumps(dict(registered=len(jobs), artifact_root=str(ARTIFACTS))))
+    print(json.dumps(dict(registered=len(jobs), artifact_root=str(root))))
 
 
 def analyze(root):

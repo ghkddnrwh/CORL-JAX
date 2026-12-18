@@ -9,6 +9,8 @@ import jax.numpy as jnp
 import numpy as np
 import ogbench
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 env_name='cube-double-play-singletask-v0'
 env,raw,_=ogbench.make_env_and_datasets(env_name)
 env.close()
@@ -50,7 +52,7 @@ for recipe in c.RECIPES:
         actor_output_finite=True,lean_output_finite=True,q_rms=stats['q_rms'])
     print('real dataset validated',recipe,flush=True)
 assert len(set(flow_hashes))==1
-root=Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_direct_score_g0999_seed01_20261204_v1/validation')
+root=DIAGNOSIS_ROOT / 'feq_direct_score_g0999_seed01_20261204_v1/validation'
 root.mkdir(parents=True,exist_ok=True)
 result=dict(status='pass',environment=env_name,width=512,layers=4,batch=256,steps=4,
     flow_bitwise_equal=True,results=report,core_sha256=hashlib.sha256(Path(c.__file__).read_bytes()).hexdigest(),

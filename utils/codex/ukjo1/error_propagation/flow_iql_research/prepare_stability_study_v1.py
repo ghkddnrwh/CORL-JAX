@@ -7,13 +7,15 @@ import time
 from utils.codex.ukjo1.error_propagation.flow_iql_research import stability_study_core_v1 as core
 from utils.codex.ukjo1.error_propagation.flow_iql_research.analyze_discount_0995_n9_v2 import sha, atomic, csv_file
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument('--root',type=Path,required=True)
     args=parser.parse_args(); root=args.root.resolve(); root.mkdir(parents=True,exist_ok=True)
     assert not (root/'registration_v1.json').exists()
-    folder=Path(__file__).resolve().parent; workspace=folder.parents[1]
-    prior=workspace/'logs/diagnosis/finite_mean_gamma0995_n9_9task_2seed_20261119_v2/analysis/all_equivalent_seeds_gamma0999_20261120_v1'
+    folder=Path(__file__).resolve().parent
+    prior=DIAGNOSIS_ROOT / 'finite_mean_gamma0995_n9_10task_4seed_20261119_v1/analysis/all_equivalent_seeds_gamma0999_20261120_v1'
     candidates=list(csv.DictReader((prior/'included_unique_seed_results.csv').open()))
     source_paths=core.source_paths()+list(folder.glob('*stability_study_v1.py'))
     sources={str(p.resolve()):sha(p) for p in source_paths}

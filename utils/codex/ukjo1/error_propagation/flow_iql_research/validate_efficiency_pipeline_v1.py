@@ -12,9 +12,11 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
 
 def main():
-    root=Path('logs/codex/ukjo1/error_propagation/diagnosis/finite_mean_efficiency_20261030').resolve()
+    root=(DIAGNOSIS_ROOT / 'finite_mean_efficiency_20261030').resolve()
     output=root/'analysis/controller_validation_v1.json'
     assert not output.exists()
     plan=json.loads((root/'registration_v1.json').read_text())

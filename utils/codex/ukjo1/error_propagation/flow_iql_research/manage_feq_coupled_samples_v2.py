@@ -13,8 +13,9 @@ import time
 from utils.codex.ukjo1.error_propagation.flow_iql_research import manage_feq_learned_v_target_g995_v1 as shared
 from utils.codex.ukjo1.error_propagation.flow_iql_research.default_gamma_pair_n9_v1 import PREFIX, STEPS, FAMILIES, atomic, sha, write_csv
 
-ROOT = Path('logs/codex/ukjo1/error_propagation/diagnosis/feq_coupled_n6_n12_k_equals_n_default10_g995_g999_seed01_20261207_v2')
-ARTIFACTS = Path('/data/sda2/ukjo1/codex/error_propagation') / ROOT
+from utils.codex.ukjo1.error_propagation.flow_iql_research.log_paths import DIAGNOSIS_ROOT
+
+ROOT = DIAGNOSIS_ROOT / 'feq_coupled_n6_n12_k_equals_n_default10_g995_g999_seed01_20261207_v2'
 PREVIOUS = ROOT.parent / 'feq_direct_score_g0999_seed01_20261204_v1'
 N9 = ROOT.parent / 'feq_width512_default10_g995_g999_seed01_20261127_v1'
 SUPERSEDED = ROOT.parent / 'feq_coupled_n6_n12_default10_g995_g999_seed01_20261207_v1'
@@ -37,8 +38,7 @@ def register(root):
     assert (SUPERSEDED / 'STOP').exists(), 'Stop the superseded fixed-K9 queue first'
     obsolete = json.loads((SUPERSEDED / 'controller_status.json').read_text())
     assert not any(w.get('birth') is not None and birth(w['pid']) == w['birth'] for w in obsolete.get('workers', {}).values())
-    ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    assert shutil.disk_usage(ARTIFACTS).free > 80 * 1024 ** 3
+    assert shutil.disk_usage(root).free > 80 * 1024 ** 3
     jobs = []
     for code, environment in FAMILIES:
         for gamma, tag in ((.995, '995'), (.999, '999')):
@@ -48,7 +48,7 @@ def register(root):
                     jobs.append(dict(id=name, method=f'coupled_n{n}', recipe=f'g{tag}_n{n}',
                         code=code, environment=environment, gamma=gamma, n=n, seed=seed,
                         bootstrap_samples=n, actor_label_samples=n, deployment_flow_samples=n, MDN_components=n,
-                        output=str(ARTIFACTS / 'runs' / name),
+                        output=str(root / 'runs' / name),
                         evaluation_directory=str(root / 'evaluations' / name)))
     expected = {(e, g, n, s) for _, e in FAMILIES for g in (.995, .999) for n in (6, 12) for s in (0, 1)}
     assert len(jobs) == len(expected) == 80
@@ -98,7 +98,7 @@ def register(root):
         evaluation_steps=STEPS, episodes=50, first_episode_seed=42,
         aggregation='800K/900K/1M mean within each training seed, then mean and sample SD across seeds0/1',
         source_sha256=sources, scheduler_source_sha256=scheduler_sources,
-        created=time.time(), artifact_root=str(ARTIFACTS), supersedes_fixed_K9=str(SUPERSEDED.resolve()),
+        created=time.time(), artifact_root=str(root), supersedes_fixed_K9=str(SUPERSEDED.resolve()),
         predecessor_training=[], predecessor_root=str(PREVIOUS.resolve()),
         train_slots=[[gpu, local] for local in range(8) for gpu in (0, 1)],
         train_cpus=[list(range(i * 4, i * 4 + 4)) for i in range(16)],

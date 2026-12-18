@@ -9,6 +9,11 @@ from pathlib import Path
 import time
 import numpy as np
 
+if __package__:
+    from .log_paths import DIAGNOSIS_ROOT
+else:
+    from log_paths import DIAGNOSIS_ROOT
+
 
 def expectile(q,p,tau):
     lo,hi=float(q.min()),float(q.max())
@@ -69,7 +74,7 @@ def main():
             'If learnedV is overoptimistic andG<0, the lower bound can be negative even when the candidate budget is sufficient.',
             'IncreasingN can expose more critic estimation errors; no unconditional real-return improvement follows.',
             'Finite generated-action diagnostics approximate the unknown behavior distribution. Their zero empirical residual is not a true conditional oracle.'])
-    out=Path('logs/codex/ukjo1/error_propagation/diagnosis/flow_iql_research_20261026/analysis/candidate_budget_derivation_and_checks.json')
+    out=DIAGNOSIS_ROOT / 'flow_iql_research_20261026/analysis/candidate_budget_derivation_and_checks.json'
     out.write_text(json.dumps(result,indent=2,allow_nan=False));print(json.dumps(dict(passed=True,checks=checks,counterexample=counter),indent=2))
 
 
