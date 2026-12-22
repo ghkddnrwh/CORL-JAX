@@ -12,7 +12,7 @@
 #       cross         -> always use another ensemble member (for N>=2).
 #       self          -> always use the same ensemble member.
 #       periodic_self -> repeat a configurable mix of cross/self delayed phases.
-#   - Actor updates always use ensemble-mean Q and ensemble-mean V.
+#   - Actor updates use configurable mean/min Q and ensemble-mean V.
 #
 # Experiment plumbing:
 #   - Explicit mode switch: mode="train" or mode="refit".
@@ -159,6 +159,7 @@ class TrainConfig:
     n_hidden: int = 2
 
     # Decoupled delayed ensemble learning
+    q_agg: str = "mean"  # mean, min, both
     ensemble_size: int = 2
     delayed_update_period: int = 250
 
@@ -228,6 +229,7 @@ def validate_config(config: TrainConfig) -> None:
     assert config.tau >= 0.0 and config.tau <= 1.0
     assert config.beta >= 0.0
     assert config.iql_tau >= 0.0 and config.iql_tau <= 1.0
+    assert config.q_agg in ("mean", "min", "both"), "q_agg must be mean, min or both"
     assert config.ensemble_size >= 1
     assert config.delayed_update_period > 0
     assert str(config.delayed_expectile_index_mode).lower() in (
@@ -864,7 +866,7 @@ class DDIQLJAX:
     or "periodic_self". Cross preserves the original one-to-one non-self cycle;
     self fixes j(i)=i; periodic_self repeats a configurable cross/self phase mix.
 
-    Actor AWBC uses ensemble means:
+    Actor AWBC uses mean or min Q and mean V:
 
         adv_actor = mean_i Q_i_target(s, a) - mean_i V_i(s)
     """
@@ -894,7 +896,12 @@ class DDIQLJAX:
         n_hidden: int = 2,
         seed: int = 0,
         device: Any = None,
+        q_agg: str = "mean",
     ):
+        if q_agg not in ("mean", "min", "both"):
+            raise ValueError("q_agg must be mean, min or both")
+        self.q_agg = q_agg
+        self.primary_agg = "mean" if q_agg == "both" else q_agg
         self.max_action = max_action
         self.state_dim = state_dim
         self.action_dim = action_dim
@@ -1009,7 +1016,9 @@ class DDIQLJAX:
         self.initial_actor_opt_state = tree_to_device(self.initial_actor_opt_state, self.device)
         self.initial_actor_key = tree_to_device(self.initial_actor_key, self.device)
         self._train_step = self._build_train_step()
-        self._actor_refit_step = self._build_actor_refit_step()
+        self._actor_refit_step = self._build_actor_refit_step(self.primary_agg)
+        self.min_actor_state = self.make_initial_actor_state() if q_agg == "both" else None
+        self._min_actor_step = self._build_actor_refit_step("min") if q_agg == "both" else None
 
     def _apply_actor(self, actor_params: Any, observations: jnp.ndarray, training: bool, rng: Optional[jnp.ndarray] = None):
         if self.actor_dropout is not None and training:
@@ -1095,8 +1104,9 @@ class DDIQLJAX:
                 iql_tau - (delayed_adv_for_filter < 0.0).astype(jnp.float32)
             )
 
-            # Actor advantage uses ensemble-mean Q and V, not min.
-            data_q_mean = jnp.mean(target_v_q_all, axis=0)
+            # Actor advantage uses selected Q aggregation and mean V.
+            data_q_mean = (jnp.min(target_v_q_all, axis=0) if self.primary_agg == "min"
+                           else jnp.mean(target_v_q_all, axis=0))
             data_v_mean = jnp.mean(old_v_all, axis=0)
             actor_adv = data_q_mean - data_v_mean
             exp_adv = jnp.minimum(jnp.exp(beta * jax.lax.stop_gradient(actor_adv)), EXP_ADV_MAX)
@@ -1239,7 +1249,12 @@ class DDIQLJAX:
         return train_step
 
     def train(self, batch: TensorBatch) -> Dict[str, float]:
-        self.state, log_dict = self._train_step(self.state, batch)
+        old_state = self.state
+        new_state, log_dict = self._train_step(old_state, batch)
+        if self.q_agg == "both":
+            self.min_actor_state, min_log = self._min_actor_step(self.min_actor_state, old_state, batch)
+            log_dict = {**log_dict, **{f"actor/min/{k}": v for k, v in min_log.items()}}
+        self.state = new_state
         return {key: float(jax.device_get(value)) for key, value in log_dict.items()}
 
     def actor_act(self, actor_params: Any, state: np.ndarray) -> np.ndarray:
@@ -1276,7 +1291,7 @@ class DDIQLJAX:
             np.asarray(episode_successes, dtype=np.float32),
         )
 
-    def _build_actor_refit_step(self):
+    def _build_actor_refit_step(self, aggregation):
         q_apply = self.q_def.apply
         v_apply = self.v_def.apply
         actor_tx = self.actor_tx
@@ -1306,10 +1321,10 @@ class DDIQLJAX:
             observations = batch["observations"]
             actions = batch["actions"]
 
-            # Actor refit uses frozen trained ensemble-mean Q_target and V.
+            # Actor update uses selected Q aggregation and mean V.
             q_all = apply_q_ensemble(iql_state.q_target_params, observations, actions)
             v_all = apply_v_ensemble(iql_state.v_params, observations)
-            target_q = jnp.mean(q_all, axis=0)
+            target_q = jnp.min(q_all, axis=0) if aggregation == "min" else jnp.mean(q_all, axis=0)
             v = jnp.mean(v_all, axis=0)
             adv = target_q - v
             exp_adv = jnp.minimum(jnp.exp(beta * jax.lax.stop_gradient(adv)), EXP_ADV_MAX)
@@ -1388,7 +1403,9 @@ class DDIQLJAX:
         log_wandb: bool = False,
         log_extra: Optional[Dict[str, Any]] = None,
         log_interval: int = 500,
+        aggregation: Optional[str] = None,
     ) -> Tuple[ActorState, Dict[str, Any]]:
+        refit_step = self._actor_refit_step if aggregation is None or aggregation == self.primary_agg else self._build_actor_refit_step(aggregation)
         refit_log: Dict[str, Any] = {
             f"{prefix}/final_loss": np.nan,
             f"{prefix}/final_bc_loss": np.nan,
@@ -1474,7 +1491,7 @@ class DDIQLJAX:
 
         for fit_step in range(1, steps + 1):
             batch = replay_buffer.sample(batch_size)
-            actor_state, step_log = self._actor_refit_step(actor_state, self.state, batch)
+            actor_state, step_log = refit_step(actor_state, self.state, batch)
             step_log = {
                 key: float(jax.device_get(value))
                 for key, value in step_log.items()
@@ -1517,12 +1534,15 @@ class DDIQLJAX:
             )
 
             if should_eval:
+                eval_np_state, eval_py_state = np.random.get_state(), random.getstate()
                 eval_scores, eval_successes = self.eval_actor(
                     eval_env,
                     actor_state.params,
                     n_episodes=eval_episodes,
                     seed=eval_seed,
                 )
+                np.random.set_state(eval_np_state)
+                random.setstate(eval_py_state)
                 normalized_eval_scores = normalize_episode_scores(eval_env, eval_scores)
 
                 eval_score_mean = float(np.mean(eval_scores))
@@ -1630,6 +1650,8 @@ class DDIQLJAX:
     def state_dict(self) -> Dict[str, Any]:
         return {
             "decoupled_delayed_iql_state": serialization.to_state_dict(self.state),
+            "q_agg": self.q_agg,
+            **({"min_actor_state": serialization.to_state_dict(self.min_actor_state)} if self.q_agg == "both" else {}),
             "initial_actor_params": serialization.to_state_dict(self.initial_actor_params),
             "initial_actor_opt_state": serialization.to_state_dict(self.initial_actor_opt_state),
             "initial_actor_key": serialization.to_state_dict(self.initial_actor_key),
@@ -1662,6 +1684,8 @@ class DDIQLJAX:
                 self.initial_actor_key,
                 state_dict["initial_actor_key"],
             )
+        if self.q_agg == "both" and "min_actor_state" in state_dict:
+            self.min_actor_state = tree_to_device(serialization.from_state_dict(self.min_actor_state, state_dict["min_actor_state"]), self.device)
         # Reconstruct filter_indices deterministically from total_it and the
         # current schedule. This supports old checkpoints and periodic resumes
         # without adding an extra phase counter to DDIQLState.
@@ -1974,6 +1998,7 @@ def _train_impl(config: TrainConfig):
         n_hidden=config.n_hidden,
         seed=seed,
         device=jax_device,
+        q_agg=config.q_agg,
     )
 
     if config.load_model != "":
@@ -1986,6 +2011,8 @@ def _train_impl(config: TrainConfig):
 
         print(f"Loading checkpoint from: {checkpoint_path}")
         checkpoint = load_pickle(checkpoint_path)
+        if not refit_only and (checkpoint.get("q_agg", "mean") != config.q_agg or (config.q_agg == "both" and "min_actor_state" not in checkpoint)):
+            raise ValueError("Training checkpoint q_agg mismatch; use refit or a matching checkpoint")
         trainer.load_state_dict(checkpoint)
 
     def _progress_state():
@@ -1995,6 +2022,10 @@ def _train_impl(config: TrainConfig):
         return trainer.state_dict()
 
     def _load_progress_state(payload):
+        if config.q_agg == "both" and "min_actor_state" not in payload:
+            raise ValueError("Cannot resume both-mode training without min actor state; use a new run directory or refit.")
+        if payload.get("q_agg", "mean") != config.q_agg:
+            raise ValueError("Checkpoint q_agg differs from requested training mode")
         trainer.load_state_dict(payload)
 
     def _training_timestep():
@@ -2065,6 +2096,8 @@ def _train_impl(config: TrainConfig):
         actor_state = trainer.make_initial_actor_state()
         loaded_checkpoint_for_log = str(loaded_run_dir / "checkpoint.pkl")
 
+        refit_np_state = np.random.get_state()
+        refit_py_state = random.getstate()
         refit_actor_state, refit_log = trainer.fit_actor(
             replay_buffer=replay_buffer,
             actor_state=actor_state,
@@ -2098,6 +2131,20 @@ def _train_impl(config: TrainConfig):
             wandb.save(str(actor_refit_dir / "refit_config.yaml"), policy="now")
 
         print("---------------------------------------")
+        if config.q_agg == "both":
+            np.random.set_state(refit_np_state)
+            random.setstate(refit_py_state)
+            min_dir = actor_refit_dir / "min"
+            min_dir.mkdir(parents=True, exist_ok=True)
+            min_state, min_log = trainer.fit_actor(
+                replay_buffer=replay_buffer, actor_state=trainer.make_initial_actor_state(),
+                steps=config.max_timesteps, batch_size=config.batch_size,
+                eval_env=env, eval_episodes=config.n_episodes, eval_seed=config.seed,
+                eval_interval=config.eval_freq, prefix="actor_refit/min", save_dir=min_dir,
+                log_wandb=config.log_wandb, log_interval=config.log_every, aggregation="min",
+            )
+            save_pickle(min_dir / "final_actor.pkl", serialization.to_state_dict(min_state.params))
+            save_logs_npz([min_log], str(min_dir / "fit_eval_logs.npz"))
         print("Actor refit finished")
         print(f"Saved final actor to: {actor_refit_dir / 'final_actor.pkl'}")
         print(f"Saved fit logs to:    {actor_refit_dir / 'fit_eval_logs.npz'}")
@@ -2136,6 +2183,25 @@ def _train_impl(config: TrainConfig):
                     "eval/success_rate": success_rate,
                     "eval/success_std": success_std,
                 }
+                primary = trainer.primary_agg
+                eval_log.update({f"eval/{primary}/" + k[5:]: v for k, v in list(eval_log.items()) if k.startswith("eval/")})
+                if config.q_agg == "both":
+                    np_state, py_state = np.random.get_state(), random.getstate()
+                    try:
+                        scores, successes = trainer.eval_actor(env, trainer.min_actor_state.params, config.n_episodes, config.seed)
+                        norm_mean, norm_std = mean_std_or_nan(normalize_episode_scores(env, scores))
+                        succ_mean, succ_std = mean_std_or_nan(successes)
+                        eval_log.update({
+                            "eval/min/reward_mean": float(np.mean(scores)),
+                            "eval/min/reward_std": float(np.std(scores)),
+                            "eval/min/d4rl_normalized_score_mean": norm_mean,
+                            "eval/min/d4rl_normalized_score_std": norm_std,
+                            "eval/min/success_rate": succ_mean,
+                            "eval/min/success_std": succ_std,
+                        })
+                    finally:
+                        np.random.set_state(np_state)
+                        random.setstate(py_state)
                 upsert_eval_log(eval_logs, eval_log)
     
                 print(
