@@ -8,6 +8,8 @@ FQL-JAX runner. See the embedded upstream MIT license at the end of this file.
 
 Only project-local dependency: algorithms.uk_offline.common.checkpointing.
 This runner implements offline training, not the upstream online fine-tuning.
+q_agg supports min/mean/both for evaluation-time best-of-N action selection;
+training losses retain the original IFQL min-Q target.
 The upstream sample_actions API takes ONE observation (not a batch).
 """
 
@@ -162,7 +164,7 @@ class TrainConfig:
 
     # Shared runner compatibility: the original IFQL fixes both of these.
     num_critics: int = 2
-    q_agg: str = "min"
+    q_agg: str = "min"  # min, mean, both (evaluation only)
 
     # Logging / saving. No automatic algorithm-name suffixes.
     project: str = "ORL-SMOOTH"
@@ -218,8 +220,10 @@ def validate_config(config: TrainConfig) -> None:
         raise ValueError("discount and tau must lie in [0, 1]")
     if not 0 <= config.expectile <= 1:
         raise ValueError("expectile must lie in [0, 1]")
-    if config.num_critics != 2 or config.q_agg != "min":
-        raise ValueError("Original IFQL requires exactly two critics and min-Q aggregation.")
+    if config.num_critics != 2:
+        raise ValueError("Original IFQL requires exactly two critics.")
+    if config.q_agg not in ("min", "mean", "both"):
+        raise ValueError("q_agg must be min, mean, or both.")
     if config.actor_learning_rate <= 0 or config.critic_learning_rate <= 0:
         raise ValueError("learning rates must be positive")
     if config.lr is not None and config.lr <= 0:
@@ -808,17 +812,24 @@ def supply_rng(f, rng=jax.random.PRNGKey(0)):
     return wrapped
 
 
-def evaluate(agent, env, num_eval_episodes=50, eval_temperature=0, seed=0):
-    actor_fn = supply_rng(agent.sample_actions, rng=jax.random.PRNGKey(seed))
+def evaluate(agent, env, num_eval_episodes=50, eval_temperature=0, seed=0, q_agg="min"):
+    """Evaluate one action-selection aggregation mode (min or mean)."""
+    if q_agg not in ("min", "mean"):
+        raise ValueError("Evaluation requires q_agg='min' or q_agg='mean'.")
     stats = collections.defaultdict(list)
     returns = []
     successes = []
-    for _ in trange(num_eval_episodes, desc="Eval", leave=False):
-        observation, info = env.reset()
+    for episode in trange(num_eval_episodes, desc=f"Eval {q_agg}", leave=False):
+        episode_seed = (int(seed) + episode) % (2**32)
+        actor_fn = supply_rng(
+            partial(agent.sample_actions, q_agg=q_agg),
+            rng=jax.random.PRNGKey(episode_seed),
+        )
+        observation, info = env.reset(seed=episode_seed)
         done = False
         while not done:
             action = actor_fn(observations=observation, temperature=eval_temperature)
-            action = np.array(action)
+            action = np.asarray(action)
             action = np.clip(action, -1, 1)
             next_observation, reward, terminated, truncated, info = env.step(action)
             done = terminated or truncated
@@ -832,9 +843,11 @@ def evaluate(agent, env, num_eval_episodes=50, eval_temperature=0, seed=0):
         elif "episode.success" in flat_info:
             successes.append(flat_info["episode.success"])
     averaged = {k: float(np.mean(v)) for k, v in stats.items()}
-    return_array = np.asarray(returns, dtype=np.float32)
-    success_array = np.asarray(successes, dtype=np.float32)
-    return averaged, return_array, success_array
+    return (
+        averaged,
+        np.asarray(returns, dtype=np.float32),
+        np.asarray(successes, dtype=np.float32),
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -1331,14 +1344,17 @@ class IFQLAgent(flax.struct.PyTreeNode):
 
         return self.replace(network=new_network, rng=new_rng), info
 
-    @jax.jit
+    @partial(jax.jit, static_argnames=("q_agg",))
     def sample_actions(
         self,
         observations,
         seed=None,
         temperature=1.0,
+        q_agg="min",
     ):
-        """Sample actions from the actor."""
+        """Sample actions from the actor using min-Q or mean-Q selection."""
+        if q_agg not in ("min", "mean"):
+            raise ValueError("sample_actions requires q_agg='min' or q_agg='mean'.")
         orig_observations = observations
         if self.config['encoder'] is not None:
             observations = self.network.select('actor_flow_encoder')(observations)
@@ -1361,8 +1377,9 @@ class IFQLAgent(flax.struct.PyTreeNode):
             actions = actions + vels / self.config['flow_steps']
         actions = jnp.clip(actions, -1, 1)
 
-        # Pick the action with the highest Q-value.
-        q = self.network.select('critic')(n_orig_observations, actions=actions).min(axis=0)
+        # Pick the action with the highest aggregated Q-value.
+        q_all = self.network.select('critic')(n_orig_observations, actions=actions)
+        q = q_all.min(axis=0) if q_agg == "min" else q_all.mean(axis=0)
         actions = actions[jnp.argmax(q)]
         return actions
 
@@ -1662,7 +1679,27 @@ def _train_impl(config: TrainConfig):
             wandb.log(metrics, step=int(step))
 
 
-    best_eval_metric_mean = best_eval_metric(eval_logs)
+    agg_modes = ("min", "mean") if config.q_agg == "both" else (config.q_agg,)
+
+    def _metric_from_eval_row(row, mode):
+        prefix = f"eval/{mode}/"
+        for suffix in ("success_rate", "d4rl_normalized_score_mean", "reward_mean"):
+            value = float(row.get(prefix + suffix, np.nan))
+            if np.isfinite(value):
+                return value
+        # Backward compatibility with checkpoints created by the original
+        # single-mode IFQL runner (whose metrics used eval/<name>).
+        if mode == "min" and not any(k.startswith("eval/min/") for k in row):
+            for key in ("eval/success_rate", "eval/d4rl_normalized_score_mean", "eval/reward_mean"):
+                value = float(row.get(key, np.nan))
+                if np.isfinite(value):
+                    return value
+        return -np.inf
+
+    best_eval_metrics = {
+        mode: max((_metric_from_eval_row(row, mode) for row in eval_logs), default=-np.inf)
+        for mode in agg_modes
+    }
     last_update_info: Dict[str, Any] = {}
     first_time = time.time()
     last_time = time.time()
@@ -1702,43 +1739,64 @@ def _train_impl(config: TrainConfig):
             )
             if should_eval:
                 print(f"Time steps: {i}")
-                eval_info, eval_returns, eval_successes = evaluate(
-                    agent=agent,
-                    env=eval_env,
-                    num_eval_episodes=int(config.n_episodes),
-                    eval_temperature=0,
-                    seed=int(config.eval_seed),
-                )
                 eval_log: Dict[str, Any] = {"timestep": int(i)}
-                for k, v in eval_info.items():
-                    eval_log[f"eval/{k}"] = float(v)
-                if eval_returns.size > 0:
-                    eval_log["eval/reward_mean"] = float(np.mean(eval_returns))
-                    eval_log["eval/reward_std"] = float(np.std(eval_returns))
-                else:
-                    eval_log["eval/reward_mean"] = float(eval_info.get("episode.return", np.nan))
-                    eval_log["eval/reward_std"] = np.nan
-                if "episode.normalized_return" in eval_info:
-                    eval_log["eval/d4rl_normalized_score_mean"] = float(eval_info["episode.normalized_return"])
-                    eval_log["eval/d4rl_normalized_score_std"] = np.nan
-                else:
-                    eval_log["eval/d4rl_normalized_score_mean"] = np.nan
-                    eval_log["eval/d4rl_normalized_score_std"] = np.nan
-                if eval_successes.size > 0:
-                    eval_log["eval/success_rate"] = float(np.mean(eval_successes))
-                    eval_log["eval/success_std"] = float(np.std(eval_successes))
-                else:
-                    eval_log["eval/success_rate"] = float(eval_info.get("success", np.nan))
-                    eval_log["eval/success_std"] = np.nan
-    
+
+                # Evaluate both policies against the same episode seeds. Keep
+                # evaluation RNG isolated from offline minibatch sampling.
+                np_state, py_state = np.random.get_state(), random.getstate()
+                try:
+                    for mode in agg_modes:
+                        np.random.seed(int(config.eval_seed) % (2**32))
+                        random.seed(int(config.eval_seed))
+                        eval_info, eval_returns, eval_successes = evaluate(
+                            agent=agent,
+                            env=eval_env,
+                            num_eval_episodes=int(config.n_episodes),
+                            eval_temperature=0,
+                            seed=int(config.eval_seed),
+                            q_agg=mode,
+                        )
+                        prefix = f"eval/{mode}/"
+                        for key, value in eval_info.items():
+                            eval_log[prefix + key] = float(value)
+                        eval_log[prefix + "reward_mean"] = (
+                            float(np.mean(eval_returns)) if eval_returns.size
+                            else float(eval_info.get("episode.return", np.nan))
+                        )
+                        eval_log[prefix + "reward_std"] = (
+                            float(np.std(eval_returns)) if eval_returns.size else np.nan
+                        )
+                        eval_log[prefix + "d4rl_normalized_score_mean"] = float(
+                            eval_info.get("episode.normalized_return", np.nan)
+                        )
+                        eval_log[prefix + "d4rl_normalized_score_std"] = np.nan
+                        eval_log[prefix + "success_rate"] = (
+                            float(np.mean(eval_successes)) if eval_successes.size
+                            else float(eval_info.get("success", np.nan))
+                        )
+                        eval_log[prefix + "success_std"] = (
+                            float(np.std(eval_successes)) if eval_successes.size else np.nan
+                        )
+                        print(
+                            f"Evaluation [{mode}] over {config.n_episodes} episodes: "
+                            f"reward={eval_log[prefix + 'reward_mean']:.3f} "
+                            f"± {eval_log[prefix + 'reward_std']:.3f}, "
+                            f"success_rate={eval_log[prefix + 'success_rate']:.3f} "
+                            f"± {eval_log[prefix + 'success_std']:.3f}"
+                        )
+                finally:
+                    np.random.set_state(np_state)
+                    random.setstate(py_state)
+
+                # Keep the historical eval/<metric> aliases for downstream
+                # dashboards: mean is primary in both mode, otherwise selected mode.
+                primary_mode = "mean" if config.q_agg == "both" else config.q_agg
+                primary_prefix = f"eval/{primary_mode}/"
+                for key, value in list(eval_log.items()):
+                    if key.startswith(primary_prefix):
+                        eval_log["eval/" + key[len(primary_prefix):]] = value
+
                 upsert_eval_log(eval_logs, eval_log)
-                print(
-                    f"Evaluation over {config.n_episodes} episodes: "
-                    f"reward={eval_log['eval/reward_mean']:.3f} ± {eval_log['eval/reward_std']:.3f}, "
-                    f"d4rl_normalized={eval_log['eval/d4rl_normalized_score_mean']:.3f}, "
-                    f"success_rate={eval_log['eval/success_rate']:.3f} ± {eval_log['eval/success_std']:.3f}"
-                )
-    
                 if config.log_wandb:
                     wandb_eval_log = {
                         key: to_python_scalar(value)
@@ -1746,24 +1804,28 @@ def _train_impl(config: TrainConfig):
                         if is_scalar_value(value)
                     }
                     _wandb_log(wandb_eval_log, i)
-    
+
                 save_and_upload_eval_logs(eval_logs, config.checkpoints_path, config.log_wandb)
-    
+
                 if config.checkpoints_path is not None and config.save_best_model:
-                    metric = eval_log["eval/success_rate"]
-                    if not np.isfinite(metric):
-                        metric = eval_log["eval/d4rl_normalized_score_mean"]
-                    if not np.isfinite(metric):
-                        metric = eval_log["eval/reward_mean"]
-                    if np.isfinite(metric) and metric > best_eval_metric_mean:
-                        best_eval_metric_mean = metric
-                        save_checkpoint(
-                            os.path.join(config.checkpoints_path, "best_checkpoint.pkl"),
-                            agent=agent,
-                            config=config,
-                            log_wandb=config.log_wandb,
-                        )
-    
+                    for mode in agg_modes:
+                        metric = _metric_from_eval_row(eval_log, mode)
+                        if np.isfinite(metric) and metric > best_eval_metrics[mode]:
+                            best_eval_metrics[mode] = metric
+                            save_checkpoint(
+                                os.path.join(config.checkpoints_path, f"best_checkpoint_{mode}.pkl"),
+                                agent=agent,
+                                config=config,
+                                log_wandb=config.log_wandb,
+                            )
+                            if mode == primary_mode:
+                                save_checkpoint(
+                                    os.path.join(config.checkpoints_path, "best_checkpoint.pkl"),
+                                    agent=agent,
+                                    config=config,
+                                    log_wandb=config.log_wandb,
+                                )
+
             current_timestep = _training_timestep()
             if (
                 checkpoint_manager is not None
