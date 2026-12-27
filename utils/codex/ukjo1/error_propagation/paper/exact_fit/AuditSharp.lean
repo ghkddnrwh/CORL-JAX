@@ -1,0 +1,23 @@
+import FEQ.SharpSeparation
+#print axioms FEQ.Sharp.secant
+#print axioms FEQ.Sharp.normal
+#print axioms FEQ.Sharp.fitted_cycle
+#print axioms FEQ.Sharp.endpoint
+#print axioms FEQ.Sharp.Group.intercept_exists
+#print axioms FEQ.Sharp.Group.inc
+#print axioms FEQ.Sharp.Group.near
+#print axioms FEQ.Sharp.Group.far
+#print axioms FEQ.Sharp.Swap.exact_minimum
+#print axioms FEQ.Sharp.Swap.near
+#print axioms FEQ.Sharp.Swap.far
+#print axioms FEQ.Sharp.Swap.mse_fit
+#print axioms FEQ.Sharp.Swap.phase
+#print axioms FEQ.Sharp.Swap.residual_identity
+#print axioms FEQ.Sharp.Swap.residual_needed
+#print axioms FEQ.Sharp.Swap.gap_id
+#print axioms FEQ.Sharp.choose_swap
+#print axioms FEQ.Sharp.sharp_separation
+#print axioms FEQ.Sharp.conditional_score
+#print axioms FEQ.Sharp.bank_upper
+#print axioms FEQ.Sharp.swap_mass
+#print axioms FEQ.Sharp.return_loss

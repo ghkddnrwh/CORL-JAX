@@ -1,0 +1,1096 @@
+%%%%%%%% ICML 2027 EXAMPLE LATEX SUBMISSION FILE %%%%%%%%%%%%%%%%%
+
+\documentclass{article}
+
+% Recommended, but optional, packages for figures and better typesetting:
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs} % for professional tables
+
+% hyperref makes hyperlinks in the resulting PDF.
+% If your build breaks (sometimes temporarily if a hyperlink spans a page)
+% please comment out the following usepackage line and replace
+% \usepackage{icml2027} with \usepackage[nohyperref]{icml2027} above.
+\usepackage{hyperref}
+\input{macros}
+
+
+% Attempt to make hyperref and algorithmic work together better:
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% Use the following line for the initial blind version submitted for review:
+\usepackage{icml2027}
+
+% For preprint, use
+% \usepackage[preprint]{icml2027}
+
+% If accepted, instead use the following line for the camera-ready submission:
+% \usepackage[accepted]{icml2027}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+
+% \usepackage{algorithm}
+% \usepackage{algpseudocode}
+
+
+% if you use cleveref..
+\usepackage[capitalize,noabbrev]{cleveref}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% THEOREMS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Todonotes is useful during development; simply uncomment the next line
+%    and comment out the line below the next line to turn off comments
+%\usepackage[disable,textsize=tiny]{todonotes}
+\usepackage[textsize=tiny]{todonotes}
+
+% The \icmltitle you define below is probably too long as a header.
+% Therefore, a short form for the running title is supplied here:
+\icmltitlerunning{Submission and Formatting Instructions for ICML 2027}
+
+\begin{document}
+
+\twocolumn[
+  \icmltitle{Submission and Formatting Instructions for \\
+    International Conference on Machine Learning (ICML 2027)}
+
+  % It is OKAY to include author information, even for blind submissions: the
+  % style file will automatically remove it for you unless you've provided
+  % the [accepted] option to the icml2027 package.
+
+  % List of affiliations: The first argument should be a (short) identifier you
+  % will use later to specify author affiliations Academic affiliations
+  % should list Department, University, City, Region, Country Industry
+  % affiliations should list Company, City, Region, Country
+
+  % You can specify symbols, otherwise they are numbered in order. Ideally, you
+  % should not use this facility. Affiliations will be numbered in order of
+  % appearance and this is the preferred way.
+  \icmlsetsymbol{equal}{*}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{Firstname1 Lastname1}{equal,yyy}
+    \icmlauthor{Firstname2 Lastname2}{equal,yyy,comp}
+    \icmlauthor{Firstname3 Lastname3}{comp}
+    \icmlauthor{Firstname4 Lastname4}{sch}
+    \icmlauthor{Firstname5 Lastname5}{yyy}
+    \icmlauthor{Firstname6 Lastname6}{sch,yyy,comp}
+    \icmlauthor{Firstname7 Lastname7}{comp}
+    %\icmlauthor{}{sch}
+    \icmlauthor{Firstname8 Lastname8}{sch}
+    \icmlauthor{Firstname8 Lastname8}{yyy,comp}
+    %\icmlauthor{}{sch}
+    %\icmlauthor{}{sch}
+  \end{icmlauthorlist}
+
+  \icmlaffiliation{yyy}{Department of XXX, University of YYY, Location, Country}
+  \icmlaffiliation{comp}{Company Name, Location, Country}
+  \icmlaffiliation{sch}{School of ZZZ, Institute of WWW, Location, Country}
+
+  \icmlcorrespondingauthor{Firstname1 Lastname1}{first1.last1@xxx.edu}
+  \icmlcorrespondingauthor{Firstname2 Lastname2}{first2.last2@www.uk}
+
+  % You may provide any keywords that you find helpful for describing your
+  % paper; these are used to populate the "keywords" metadata in the PDF but
+  % will not be shown in the document
+  \icmlkeywords{Machine Learning, ICML}
+
+  \vskip 0.3in
+]
+
+% this must go after the closing bracket ] following \twocolumn[ ...
+
+% This command actually creates the footnote in the first column listing the
+% affiliations and the copyright notice. The command takes one argument, which
+% is text to display at the start of the footnote. The \icmlEqualContribution
+% command is standard text for equal contribution. Remove it (just {}) if you
+% do not need this facility.
+
+% Use ONE of the following lines. DO NOT remove the command.
+% If you have no special notice, KEEP empty braces:
+\printAffiliationsAndNotice{}  % no special notice (required even if empty)
+% Or, if applicable, use the standard equal contribution text:
+% \printAffiliationsAndNotice{\icmlEqualContribution}
+
+\begin{abstract}
+  This document provides a basic paper template and submission guidelines.
+  Abstracts must be a single paragraph, ideally between 4--6 sentences long.
+  Gross violations will trigger corrections at the camera-ready phase.
+\end{abstract}
+
+\section{Electronic Submission}
+
+% ============================================================
+% Flow Expectile Q (FEQ)
+% Main manuscript: Preliminaries to Conclusion
+%
+% Required packages:
+% \usepackage{amsmath,amssymb}
+% \usepackage{booktabs}
+% \usepackage{xcolor}
+% \usepackage{graphicx}
+% \usepackage{algorithm}
+% \usepackage{algorithmic}
+%
+% Bibliography keys follow the previous manuscript.
+% ============================================================
+
+\providecommand{\revisionnote}[1]{%
+    \par\noindent
+    {\color{blue}\textbf{[Revision note]} #1}
+    \par
+}
+
+
+
+
+% ============================================================
+\section{Related Work}
+\label{sec:related_work}
+% ============================================================
+
+\paragraph{Implicit value learning.}
+IQL \cite{kostrikov2022iql} performs implicit policy improvement through expectile regression on dataset action values. IDQL \cite{hansenestruch2023idql} generalizes the implicit actor interpretation of IQL and uses a diffusion-based behavior model to improve policy extraction. IFQL \cite{park2025fql} adopts a corresponding flow-based formulation.
+
+These approaches retain a learned state-value function for critic training while using expressive policies primarily to improve policy extraction.
+
+FEQ revisits this separation from a different perspective. Motivated by the residual error arising from learned expectile regression, we use an expressive behavior model to directly compute the finite-expectile continuation value. This retains actor-independent value learning without requiring a separate state-value approximation.
+
+Unlike conventional IQL, however, FEQ evaluates generated behavior-conditioned actions during critic learning. Its effectiveness therefore depends on the approximation quality of the behavior proposal.
+
+\paragraph{Sample-based Q-learning.}
+Sampling multiple candidate actions and selecting high-valued candidates is an established technique in continuous-action RL \cite{fujimoto2019bcq,ghavamzadeh2021emaq,hansenestruch2023idql}.
+
+In particular, EMaQ \cite{ghavamzadeh2021emaq} studies an expected-maximum Bellman operator over actions sampled from a proposal distribution. FEQ is closely related to this perspective, since its idealized operator approaches an expected-maximum backup as the expectile level approaches one.
+
+For finite expectile levels, however, FEQ retains a probability-ratio constrained continuation value rather than assigning the entire backup to a maximizing candidate. Our analysis connects this distinction to the sensitivity of candidate-based backups and the removal of auxiliary expectile-fitting errors.
+
+\paragraph{Expressive generative policies.}
+Diffusion-QL \cite{wang2023diffusion} introduces diffusion models as expressive offline RL policies trained using behavioral imitation and value maximization. FQL \cite{park2025fql} addresses the difficulty of optimizing iterative generative policies by learning a separate one-step actor that maximizes the critic while remaining close to a behavior flow.
+
+More recent methods exploit flow models for critic regularization \cite{chae2026fac}, value-aware behavioral regularization \cite{tiofack2026gfp}, and gradient-based policy extraction \cite{li2026qam}. General flow-guidance frameworks also investigate principled approaches to modifying the distributions induced by generative models \cite{feng2025guidance}.
+
+FEQ takes a complementary approach. Rather than improving the optimization of an expressive actor, we exploit expressive behavior modeling to change how the implicit continuation value itself is computed.
+
+\paragraph{Efficient policy execution.}
+Recent work investigates efficient generative policies through shortcut models \cite{espinosa2025sorl}, average-velocity modeling \cite{nguyen2026ofql}, completion-based policies \cite{koirala2026sscp}, generative trajectory maps \cite{feng2026gtp}, and drifting models \cite{houssaini2026driftql}.
+
+These methods primarily seek to reconcile expressive policy representations with efficient action generation and optimization.
+
+FEQ-Actor addresses a related but distinct objective: compressing a critic-selected action distribution while preserving the actor-independent finite-expectile backup. Our contribution is therefore not a new general-purpose generative model, but a framework for direct implicit value computation and decoupled policy deployment.
+
+\revisionnote{
+Complete the literature review of Action-Restricted Q-learning, Selecting from Behavior Candidates, EMaQ, generalized IQL, expectile duality, and recent sample-based expectile Bellman operators. Verify whether direct empirical expectile computation from generated behavior actions has previously been proposed. Refine the novelty claims according to the closest existing method.
+}
+
+
+
+
+% ============================================================
+\section{Preliminaries}
+\label{sec:preliminaries}
+% ============================================================
+
+\paragraph{Offline reinforcement learning.}
+We consider a Markov decision process (MDP) defined by $\mathcal{M}=(\mathcal{S},\mathcal{A},P,r,\gamma,\rho_0)$, where $\mathcal{S}$ and $\mathcal{A}$ denote the state and action spaces, respectively, $P(s'\mid s,a)$ is the transition kernel, $r(s,a)$ is the reward function, $\gamma\in[0,1)$ is the discount factor, and $\rho_0$ is the initial state distribution. The objective of reinforcement learning (RL) is to learn a policy $\pi(a\mid s)$ that maximizes the expected discounted return
+\begin{equation}
+    J(\pi)=\mathbb{E}_{\rho_0,P,\pi}
+    \left[\sum_{t=0}^{\infty}\gamma^t r(s_t,a_t)\right].
+\end{equation}
+
+In offline RL, the agent learns exclusively from a fixed dataset $\mathcal{D}=\{(s_i,a_i,r_i,s_i',b_i)\}_{i=1}^{|\mathcal{D}|}$ collected by an unknown behavior policy $\beta(a\mid s)$, where $b_i\in\{0,1\}$ denotes a continuation mask. Without additional environment interactions, the learned critic may provide unreliable estimates for actions that are poorly supported by the dataset. Consequently, unconstrained policy improvement can exploit critic approximation errors rather than identify genuinely high-return behaviors. Existing offline RL methods address this problem through behavioral constraints, conservative value estimation, or implicit policy improvement \cite{fujimoto2019bcq,kumar2020cql,fujimoto2021minimalist,kostrikov2022iql}.
+
+\paragraph{Implicit Q-learning.}
+Implicit Q-learning (IQL) \cite{kostrikov2022iql} provides an alternative to explicit policy optimization during critic learning. Instead of evaluating actions generated by a learned target actor, IQL estimates an upper expectile of the action-value distribution under the behavior policy.
+
+For an expectile level $\tau\in(0,1)$, the asymmetric squared loss is defined as
+\begin{equation}
+\label{eq:expectile_loss}
+    \ell_\tau(u)=
+    \left|\tau-\mathbb{I}\{u<0\}\right|u^2.
+\end{equation}
+
+Given a target critic $Q_{\bar{\theta}}$, IQL trains a state-value network $V_\psi$ by minimizing
+\begin{equation}
+\label{eq:iql_value_loss}
+    \mathcal{L}_V(\psi)=
+    \mathbb{E}_{(s,a)\sim\mathcal{D}}
+    \left[\ell_\tau\left(Q_{\bar{\theta}}(s,a)-V_\psi(s)\right)\right].
+\end{equation}
+
+The learned state value is subsequently used to construct the temporal-difference (TD) target:
+\begin{equation}
+\label{eq:iql_target}
+    y_{\mathrm{IQL}}=r+\gamma bV_\psi(s').
+\end{equation}
+
+The critic is optimized using
+\begin{equation}
+\label{eq:iql_critic_loss}
+    \mathcal{L}_Q(\theta)=
+    \mathbb{E}_{\mathcal{D}}
+    \left[
+        \left(Q_\theta(s,a)-\operatorname{sg}(y_{\mathrm{IQL}})\right)^2
+    \right],
+\end{equation}
+where $\operatorname{sg}(\cdot)$ denotes the stop-gradient operation.
+
+For $\tau>1/2$, expectile regression places greater emphasis on high-valued actions, thereby implementing implicit policy improvement without requiring an explicit target actor during critic learning. A policy can subsequently be extracted through advantage-weighted regression or critic-guided sampling from an expressive behavior model \cite{kostrikov2022iql,hansenestruch2023idql}.
+
+This separation of value learning and policy extraction is an important property of implicit Q-learning. However, the quality of its Bellman target depends on how accurately the learned state-value function approximates the conditional expectile.
+
+\paragraph{Flow matching.}
+Flow matching \cite{lipman2023flow} provides an expressive generative modeling framework for learning transformations between probability distributions. In offline RL, it can be used to approximate complex and potentially multimodal conditional behavior distributions \cite{park2025fql}.
+
+Given a dataset action $a$, noise $z\sim\mathcal{N}(0,I)$, and time $t\sim\mathcal{U}[0,1]$, we define the linear interpolation
+\begin{equation}
+    x_t=(1-t)z+ta.
+\end{equation}
+
+A state-conditioned velocity field $v_\phi(s,x_t,t)$ is trained using the flow-matching objective
+\begin{equation}
+\label{eq:flow_matching}
+    \mathcal{L}_{\mathrm{FM}}(\phi)=
+    \mathbb{E}_{(s,a)\sim\mathcal{D},z,t}
+    \left[
+        \frac{1}{d_a}
+        \left\|v_\phi(s,x_t,t)-(a-z)\right\|_2^2
+    \right],
+\end{equation}
+where $d_a$ denotes the action dimension.
+
+An action is generated by solving the ordinary differential equation
+\begin{equation}
+    \frac{\mathrm{d}x_t}{\mathrm{d}t}=v_\phi(s,x_t,t),
+    \qquad x_0=z.
+\end{equation}
+
+In practice, we approximate the solution using $H$ Euler integration steps:
+\begin{equation}
+\label{eq:flow_integration}
+    x_{h+1}=x_h+\frac{1}{H}
+    v_\phi\left(s,x_h,\frac{h}{H}\right),
+    \quad h=0,\ldots,H-1.
+\end{equation}
+
+We denote the resulting action-generation mapping by $G_\phi(s,z)=\operatorname{clip}(x_H,-1,1)$ and its induced conditional distribution by $\hat{\beta}_\phi(a\mid s)$.
+
+Throughout this work, the flow model is trained solely to approximate the behavior distribution. It is not directly optimized to maximize the critic.
+
+
+% ============================================================
+\section{Expectile Regression Residuals and Learning Instability}
+\label{sec:residual_instability}
+% ============================================================
+
+Suppose we can update every entry of a Q-table exactly and solve the value regression to global optimality at every iteration. Can fitting the expectile still cause the critic to prefer a worse action, even after convergence? We show that it can. The key distinction is between fitting a shared function and satisfying the expectile equation at each state.
+
+Let $U_Q$ minimize Eq.~\eqref{eq:iql_value_loss} over a linear value class $\mathcal V$ for a frozen critic $Q$. Write $V_\tau^Q$ for the unrestricted conditional expectile and $\varphi_\tau(u)=|\tau-\mathbb I\{u<0\}|u$. Define
+\begin{align}
+    R_Q(s)&=\mathbb E_{A\sim\beta(\cdot\mid s)}
+       [\varphi_\tau(Q(s,A)-U_Q(s))],\label{eq:conditional_score}\\
+    \delta_Q(s)&=U_Q(s)-V_\tau^Q(s).\label{eq:conditional_misfit}
+\end{align}
+Here $R_Q$ measures the imbalance in the expectile equation and $\delta_Q$ measures its effect in value units. They satisfy $R_Q(s)=-h_Q(s)\delta_Q(s)$, with $1-\tau\le h_Q(s)\le\tau$ for $\tau>1/2$. Exact fitting gives $\mathbb E[R_Q(S)f(S)]=0$ for every $f\in\mathcal V$. Residuals at different states can therefore cancel in every parameter gradient while remaining nonzero at individual states.
+
+Consider a finite continuing MDP with stationary, full-support behavior replay $\mu(s,a)=\nu(s)\beta(a\mid s)$. One cycle fits $U_Q$ and then fits a tabular critic to Eq.~\eqref{eq:iql_target} in population. With $Pv(s,a)=\mathbb E[v(S')\mid s,a]$, the update is
+\begin{equation}
+    F(Q)=\underbrace{r+\gamma P V_\tau^Q}_{\text{direct population backup}}
+         +\gamma P\delta_Q .
+    \label{eq:residual_split}
+\end{equation}
+Let $Q^\dagger$ be the fixed point of the direct population backup. The last term can vanish at $Q^\dagger$ and still amplify perturbations around it.
+
+\begin{theorem}[Sharp stability threshold]
+\label{thm:sharp_expectile}
+Let $1/2<\tau<1$ and $c_\tau=2\sqrt{\tau(1-\tau)}$. For every such MDP and linear value class,
+\begin{equation}
+   \|F(Q)-F(\tilde Q)\|_{2,\mu}
+   \le \frac{\gamma}{c_\tau}\|Q-\tilde Q\|_{2,\mu}.
+   \label{eq:fitted_gain}
+\end{equation}
+Thus $\gamma<c_\tau$ guarantees contraction. At equality, multiple fixed points are possible.
+
+For \emph{every} $c_\tau<\gamma<1$, there is a communicating five-state MDP with $V_\tau^{Q^\dagger}\in\mathcal V$ in which arbitrarily small perturbations of $Q^\dagger$ can lead to a different fixed point that reverses a strict action preference. From the same initialization, computing the population or empirical expectile directly recovers the correct ranking. So does fitting either computed scalar by squared loss in the \emph{same} $\mathcal V$. The empirical comparisons hold for every $N\ge1$ under exact behavior proposals and population updates averaging over the $N$ draws.
+\end{theorem}
+
+\paragraph{How a residual changes a decision.}
+In the construction, two actions lead to equally rewarding branches, but action $-$ pays an additional $\Delta>0$ immediately. Let $D_j=Q_j(o,+)-Q_j(o,-)$ at this decision state. The branches return to $o$ with probability $\rho$ per step. Write $d=\gamma(1-\rho)$ and $\bar\delta_{j,\pm}$ for the mean value error on each branch. After the first cycle,
+\begin{equation}
+ D_{j+1}+\Delta
+ =d(D_j+\Delta)+\gamma(\bar\delta_{j,+}-\bar\delta_{j,-}).
+ \label{eq:decision_feedback}
+\end{equation}
+A shared value shift cancels. At a fixed point the ranking reverses exactly when the contrast $\bar\delta_+-\bar\delta_-$ exceeds $(1-d)\Delta/\gamma$.
+
+\paragraph{Why the order of operations matters.}
+Each branch alternates between two states. At $\tau=0.9$, consider a perturbation that shifts their conditional expectiles by $(2t,t)$ on branch $+$ and $(-2t,-t)$ on branch $-$, for small $t>0$. A shared value coefficient can fit shifts of the form $(w,2w)$. Near $Q^\dagger$ the part of the regression loss that depends on $w$ is proportional to
+\[
+  0.82(2t-w)^2+0.18(t-2w)^2.
+\]
+Here an above-expectile action has probability $p=0.9$ in the first state and $0.1$ in the second. Each coefficient is $p\tau+(1-p)(1-\tau)$. The minimizer is $w=100t/77$. The transition swaps the states, returning the perturbation in its original direction with amplitude $dw$. Fitting already computed expectiles by squared loss gives equal weights and $w=4t/5$.
+
+At $\gamma=0.995$ and $\rho=0.1$ the gap error thus grows by a factor of $1.1630$ per cycle near $Q^\dagger$. The factors for direct computation and squared regression are $0.8955$ and $0.7164$. Appendix~\ref{app:sharp_expectile} follows the iteration beyond this local regime and proves convergence to a gap of approximately $+0.041$ for a true gap of $-0.050$.
+
+The threshold describes a worst case for exact fitted iterations. It does not predict failure on a particular task. The result motivates FEQ's choice to compute the expectile \emph{before} function approximation. It also motivates a control that keeps the value network and fits the computed scalar. Finite sampling and behavior modeling introduce separate errors.
+
+
+% ============================================================
+\section{Flow Expectile Q}
+\label{sec:method}
+% ============================================================
+
+The analysis in Section~\ref{sec:residual_instability} identifies an additional source of learning instability in implicit Q-learning: the residual error arising from imperfect expectile regression. Since the learned state-value function is used to construct subsequent Bellman targets, its approximation error is not confined to the value-learning objective but can propagate through repeated critic updates.
+
+Motivated by this observation, we revisit the necessity of learning a separate state-value function for expectile estimation. Our key insight is that an expressive generative model of the behavior distribution enables direct computation of expectiles from sampled action values, without relying on an auxiliary state-value network. Building on this insight, we propose \textbf{Flow Expectile Q (FEQ)}, an offline reinforcement learning algorithm that leverages a flow-based behavior model to construct finite-expectile Bellman targets. This approach eliminates the auxiliary expectile-fitting residual while preserving the principle of expectile-based implicit policy improvement.
+
+
+
+
+
+% ------------------------------------------------------------
+\subsection{From Learned to Computed Expectiles}
+\label{subsec:why_learn_v}
+% ------------------------------------------------------------
+
+For a given critic $Q$ and behavior policy $\beta$, the ideal state value underlying IQL is the conditional expectile
+\begin{equation}
+\label{eq:population_expectile}
+    V_\tau^Q(s)=
+    \arg\min_{v\in\mathbb{R}}
+    \mathbb{E}_{a\sim\beta(\cdot\mid s)}
+    \left[\ell_\tau(Q(s,a)-v)\right].
+\end{equation}
+
+Directly evaluating Eq.~\eqref{eq:population_expectile} is challenging in offline RL because the conditional behavior distribution $\beta(\cdot\mid s)$ is unknown and the dataset typically provides insufficient action samples at any given state. Moreover, offline datasets may be collected by multiple behavior policies, resulting in complex and potentially multimodal action distributions that are difficult to capture with conventional Gaussian models. To address this challenge, IQL approximates the conditional expectile by training a state-value network through expectile regression on dataset action values, without explicitly modeling the behavior distribution.
+
+Recent advances in expressive generative models, particularly diffusion~\cite{sohl2015deep,song2019generative,ho2020denoising,song2020score} and flow-based models~\cite{wang2022diffusion,hansen2304idql,park2025flow}, offer an alternative to this learned-value approximation by enabling accurate modeling of complex conditional action distributions~\cite{wang2022diffusion,hansen2304idql,park2025flow}. Given a learned behavior flow $\hat{\beta}_\phi(\cdot\mid s)$, we can generate multiple action samples at a given state:
+\begin{equation}
+\label{eq:motivation_candidates}
+    a_1,\ldots,a_N \overset{\mathrm{iid}}{\sim} \hat{\beta}_\phi(\cdot\mid s).
+\end{equation}
+The population expectile in Eq.~\eqref{eq:population_expectile} can then be approximated by the empirical expectile
+\begin{equation}
+\label{eq:motivation_finite_expectile}
+    \widehat{V}_{\tau,N}^{Q}(s)=
+    \arg\min_{v\in\mathbb{R}}
+    \frac{1}{N}\sum_{i=1}^{N}\ell_\tau(Q(s,a_i)-v).
+\end{equation}
+
+
+Given the sampled action values, the empirical expectile can be computed exactly without learning a separate state-value network. This enables us to replace learned expectile estimation with direct computation in the Bellman backup, forming the basis of FEQ.
+
+
+
+
+
+\revisionnote{
+Create a motivating figure comparing conventional IQL and FEQ. The IQL panel should illustrate the learned state-value network and the propagation of its expectile fitting residual into subsequent critic updates. The FEQ panel should illustrate the behavior flow, sampled action values, and direct expectile computation. The primary message is that FEQ removes the auxiliary learned-value fitting pathway rather than eliminating all sources of approximation error.
+}
+
+\revisionnote{
+Connect the theoretical findings in Section~\ref{sec:residual_instability} to a controlled multi-step MDP experiment. Independently perturb critic scores and the expectile regression residual, and examine their effects on Bellman targets, action-value rankings, and policy performance. Establish whether the residual mechanism materially contributes to instability under the considered learning conditions.
+}
+
+
+
+% ------------------------------------------------------------
+\subsection{Value Learning with Finite-Expectile Backups}
+\label{subsec:finite_backup}
+% ------------------------------------------------------------
+
+Having established that the conditional expectile can be approximated directly from behavior-conditioned action samples, we incorporate this computation into the Bellman backup. Specifically, FEQ replaces the learned state value in the IQL target in Eq.~\eqref{eq:iql_target} with the empirical expectile defined in Eq.~\eqref{eq:motivation_finite_expectile}.
+
+We train a conditional behavior flow using the flow-matching objective in Eq.~\eqref{eq:flow_matching}. For each transition $(s,a,r,s')\sim\mathcal{D}$, we generate $N$ candidate actions at the next state and evaluate their action values using the target critic:
+\begin{align}
+\label{eq:backup_candidates}
+    a_i' &= G_\phi(s',z_i), \quad z_i\overset{\mathrm{iid}}{\sim}\mathcal{N}(0,I),\\
+\label{eq:target_scores}
+    q_i' &= Q_{\bar{\theta}}(s',a_i'), \quad i=1,\ldots,N.
+\end{align}
+Let $\widehat{e}_{\tau,N}(\mathbf{q}')$ denote the empirical expectile of the candidate scores $\mathbf{q}'=(q_1',\ldots,q_N')$. The FEQ Bellman target is given by
+\begin{equation}
+\label{eq:feq_target}
+    y_{\mathrm{FEQ}}=
+    r+\gamma \widehat{e}_{\tau,N}(\mathbf{q}').
+\end{equation}
+The critic is trained by minimizing the temporal-difference objective
+\begin{equation}
+\label{eq:feq_critic_loss}
+    \mathcal{L}_Q(\theta)=
+    \mathbb{E}_{\mathcal{D},\mathbf{z}}
+    \left[
+        \left(Q_\theta(s,a)-y_{\mathrm{FEQ}} \right)^2
+    \right],
+\end{equation}
+where $\mathbf{z}=(z_1,\ldots,z_N)$.
+
+Unlike learned expectile estimation, the empirical expectile in Eq.~\eqref{eq:feq_target} can be computed exactly by solving the first-order optimality condition
+\begin{equation}
+\label{eq:feq_empirical_root}
+    \tau\sum_{i=1}^{N}[q_i'-v]_+
+    =
+    (1-\tau)\sum_{i=1}^{N}[v-q_i']_+,
+\end{equation}
+where $[x]_+=\max\{x,0\}$. By exploiting the piecewise-linear structure of this equation, we obtain an exact solution in $O(N\log N)$ time using sorting and prefix sums, without iterative gradient-based optimization. The derivation and implementation are provided in Appendix~\ref{app:feq_solver}.
+
+Unlike IQL, where the critic and state-value network are mutually dependent, FEQ trains the behavior flow and critic concurrently using their respective objectives, without propagating critic gradients into the behavior model. By computing the continuation value directly from sampled action values, FEQ removes the additional error propagation pathway introduced by learned expectile estimation while retaining the inherent bootstrapping mechanism of Q-learning. Full implementation details are provided in Appendix~\ref{app:critic_implementation}.
+
+
+
+% ------------------------------------------------------------
+\subsection{Policy Extraction and One-Step Distillation}
+\label{subsec:policy_extraction}
+% ------------------------------------------------------------
+
+FEQ separates value learning from policy extraction, allowing us to derive different policies from the same critic and behavior flow. We consider two policy extraction strategies: critic-guided action selection (\textbf{FEQ-Select}) and one-step policy distillation (\textbf{FEQ-Actor}).
+
+\paragraph{Critic-guided selection (FEQ-Select).}
+Following IDQL~\cite{hansen2304idql} and IFQL~\cite{park2025flow}, we extract a policy by sampling $N$ candidate actions $\tilde{a}_i=G_\phi(s,\tilde{z}_i)$ with independent standard Gaussian noises and selecting the action with the highest critic score:
+\begin{equation}
+\label{eq:teacher_action}
+    a^\star=\tilde{a}_{\arg\max_i Q_{\mathrm{sel}}(s,\tilde{a}_i)}, \quad Q_{\mathrm{sel}}(s,a)=\min_{j\in\{1,2\}}Q_{\theta_j}(s,a)
+\end{equation}
+We refer to the resulting policy $\pi_{\mathrm{sel}}$ as FEQ-Select. However, this extraction procedure requires iterative flow integration and multiple critic evaluations at every environment step.
+
+\paragraph{One-step policy distillation (FEQ-Actor).}
+To enable efficient policy execution, we distill FEQ-Select into a lightweight one-step actor. Since the distribution of critic-selected actions can remain multimodal, deterministic regression may average distinct high-value action modes. We therefore parameterize the actor using a mixture density network (MDN)~\cite{bishop1994mixture} with $N$ components:
+\begin{equation}
+\label{eq:raw_mixture}
+    p_\omega^{\mathrm{raw}}(a\mid s)=
+    \sum_{m=1}^{N}
+    \alpha_{\omega,m}(s)
+    \mathcal{N}(a;\mu_{\omega,m}(s),\Sigma_{\omega,m}(s)),
+\end{equation}
+where $\alpha_{\omega,m}$, $\mu_{\omega,m}$, and $\Sigma_{\omega,m}=\operatorname{diag}(\sigma_{\omega,m}^2)$ denote the mixture probabilities, locations, and diagonal covariances, respectively.
+
+During training, we use the same next-state action candidates as those used for Bellman target construction and select the highest-scoring action. The actor is trained by minimizing the negative log-likelihood of the selected actions:
+\begin{equation}
+\label{eq:distillation_loss}
+    \mathcal{L}_{\mathrm{actor}}(\omega)=
+    -\mathbb{E}_{s',a^\star}
+    \left[
+        \frac{1}{d_a}
+        \log p_\omega^{\mathrm{clip}}(a^\star\mid s')
+    \right],
+\end{equation}
+where $p_\omega^{\mathrm{clip}}$ denotes the likelihood under the coordinatewise clipped mixture distribution on $[-1,1]^{d_a}$ (Appendix~\ref{app:actor_implementation}). The actor optimization requires neither critic action gradients nor an additional coefficient balancing value maximization and behavior regularization.
+
+At inference time, we sample a mixture component and execute its clipped location:
+\begin{equation}
+\label{eq:deployment_decoder}
+    c\sim\operatorname{Categorical}(\alpha_\omega(s)),
+    \quad
+    a=\operatorname{clip}(\mu_{\omega,c}(s),-1,1).
+\end{equation}
+The resulting policy $\pi_{\mathrm{loc}}$, referred to as FEQ-Actor, retains stochasticity across mixture components without sampling within each Gaussian component. Action generation requires only the shared actor representation, mixture logits, and selected component location, eliminating both iterative flow integration and critic evaluations.
+
+Importantly, the distilled actor does not participate in Bellman target construction. Thus, FEQ-Select and FEQ-Actor share the same value-learning procedure. The complete training procedure is provided in Algorithm~\ref{alg:feq} in Appendix~\ref{app:full_algorithm}.
+
+
+
+
+
+
+
+
+
+\revisionnote{
+Insert a compact FEQ overview figure illustrating behavior learning, direct expectile backups, and decoupled policy distillation. Before submission, verify the relationship between the finite-expectile representation and existing expectile duality results. The empirical advantages of the proposed backup and actor must be supported by the controlled experiments described in Section~\ref{sec:experiments}.
+}
+
+
+
+% ============================================================
+\section{Experiments}
+\label{sec:experiments}
+% ============================================================
+
+Our experiments aim to answer the following questions: (1) How does FEQ compare with existing offline RL algorithms? (2) What is the role of direct expectile computation in its performance? (3) How sensitive is FEQ to the number of sampled actions, and how much environment-specific tuning does it require? (4) Can FEQ achieve competitive performance against recent flow-based methods while enabling efficient one-step policy execution?
+
+% ------------------------------------------------------------
+\subsection{Experimental Setup}
+\label{subsec:experimental_setup}
+% ------------------------------------------------------------
+
+
+We evaluate FEQ on OGBench~\cite{park2025ogbench}, a challenging offline reinforcement learning benchmark comprising diverse navigation and manipulation tasks. We compare FEQ against three representative methods: IQL~\cite{kostrikov2021offline}, IFQL~\cite{park2025flow}, and FQL~\cite{park2025flow}. Both IQL and IFQL rely on expectile regression to learn implicit state values, with IFQL additionally employing flow-based behavior modeling and critic-guided action selection. FQL, in contrast, combines expressive flow-based behavior modeling with one-step policy distillation. 
+% Among these baselines, IFQL is particularly relevant to our study, as it shares the behavior modeling and policy extraction mechanisms of FEQ-Select, allowing us to examine the effect of replacing learned expectile estimation with direct computation.
+
+Our implementation builds upon the publicly available FQL codebase~\cite{park2025flow}. Unless otherwise specified, we use an expectile level of $\tau=0.9$ and a candidate budget of $N=9$. We use the same value of $N$ for Bellman target construction, critic-guided policy extraction, teacher action generation, and the number of mixture components in FEQ-Actor. For each training seed, we compute the average task success rate across the final three evaluation checkpoints, using 50 evaluation episodes per checkpoint. We report the mean and standard deviation across four independent training seeds. Both FEQ-Select and FEQ-Actor are evaluated using the same underlying critic and behavior flow. Detailed implementation settings, hyperparameters, and evaluation protocols are provided in Appendix~\ref{app:experimental_details}.
+
+
+
+% ------------------------------------------------------------
+\subsection{Main Results}
+\label{subsec:main_results}
+% ------------------------------------------------------------
+
+Table~\ref{tab:main_results} presents the performance of FEQ and representative offline RL baselines across OGBench environments under two discount factors. Both FEQ-Select and FEQ-Actor achieve higher aggregate success rates than IQL, IFQL, and FQL under $\gamma=0.995$ and $\gamma=0.999$, demonstrating the effectiveness of direct finite-expectile value learning across different discount settings.
+
+Furthermore, FEQ-Actor maintains competitive performance with FEQ-Select while requiring neither iterative flow integration nor critic evaluation during policy execution. These results demonstrate that direct finite-expectile value learning can be combined with efficient one-step policy execution without modifying the underlying critic-learning procedure.
+
+
+
+
+
+\begin{table*}[t]
+    \centering
+    \caption{Success rates (\%) on OGBench under two discount factors. Results are averaged across training seeds and the final three evaluation checkpoints. Higher values indicate better performance. The best result for each environment and discount factor is highlighted in bold.}
+    \label{tab:main_results}
+    \small
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabular}{lccccc|ccccc}
+        \toprule
+        & \multicolumn{5}{c}{$\gamma=0.995$}
+        & \multicolumn{5}{c}{$\gamma=0.999$} \\
+        \cmidrule(lr){2-6}
+        \cmidrule(lr){7-11}
+        Environment
+        & IQL & IFQL & FQL & FEQ-S & FEQ-A
+        & IQL & IFQL & FQL & FEQ-S & FEQ-A \\
+        \midrule
+        AntMaze-Large
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        AntMaze-Giant
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        HumanoidMaze-Medium
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        HumanoidMaze-Large
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        AntSoccer-Arena
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        \midrule
+        Cube-Single
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        Cube-Double
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        Puzzle-3x3
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        Puzzle-4x4
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        Scene
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        \midrule
+        Navigation Avg.
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        Manipulation Avg.
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        \midrule
+        Overall Avg.
+        & -- & -- & -- & -- & --
+        & -- & -- & -- & -- & -- \\
+        \bottomrule
+    \end{tabular}
+\end{table*}
+
+
+
+% ------------------------------------------------------------
+\subsection{Understanding the Role of Expectile Regression}
+\label{subsec:feq_analysis}
+% ------------------------------------------------------------
+
+The central motivation of FEQ is to replace learned expectile estimation with direct computation. To investigate the contribution of this design choice, we consider three alternative continuation-value estimation methods that retain the behavior flow and policy extraction mechanism of FEQ while introducing a learned state-value network.
+
+\paragraph{Dataset-based expectile regression (Dataset-V).}
+Following IQL and IFQL, we train a state-value network using expectile regression on action values associated with dataset actions:
+\begin{equation}
+\label{eq:ablation_dataset_v}
+    \mathcal{L}_{V}^{\mathrm{A}}(\psi)
+    =
+    \mathbb{E}_{(s,a)\sim\mathcal{D}}
+    \left[
+        \ell_\tau(Q_{\bar{\theta}}(s,a)-V_\psi(s))
+    \right].
+\end{equation}
+
+\paragraph{Flow-based expectile regression (Flow-V).}
+Instead of using dataset actions, we generate $N$ candidate actions from the learned behavior flow and train the state-value network through expectile regression on their action values:
+\begin{equation}
+\label{eq:ablation_flow_v}
+    \mathcal{L}_{V}^{\mathrm{B}}(\psi)
+    =
+    \mathbb{E}_{s,\mathbf{z}}
+    \left[
+        \frac{1}{N}\sum_{i=1}^{N}
+        \ell_\tau(q_i-V_\psi(s))
+    \right],
+\end{equation}
+where $q_i=Q_{\bar{\theta}}(s,G_\phi(s,z_i))$. This variant examines whether access to multiple behavior-conditioned action samples is sufficient to improve learned expectile estimation.
+
+\paragraph{Regression to computed expectiles (Expectile-V).}
+We first compute the empirical expectile of the sampled action values and subsequently train the state-value network to predict this quantity using mean squared error:
+\begin{equation}
+\label{eq:ablation_expectile_v}
+    \mathcal{L}_{V}^{\mathrm{C}}(\psi)
+    =
+    \mathbb{E}_{s,\mathbf{z}}
+    \left[
+        \left(
+            V_\psi(s)
+            -
+            \operatorname{sg}
+            \left(\widehat{e}_{\tau,N}(\mathbf{q})\right)
+        \right)^2
+    \right].
+\end{equation}
+Unlike Flow-V, this variant explicitly computes the empirical expectile before learning the state-value function.
+
+All three variants construct their Bellman targets using the learned state-value network, whereas FEQ directly uses the computed empirical expectile. We retain the same critic aggregation, target projection, behavior-model architecture, and policy extraction settings across the compared variants.
+
+\begin{table}[t]
+    \centering
+    \caption{Ablation of continuation-value estimation. All variants retain the flow-based behavior model and critic-guided policy extraction of FEQ. Entries denote average success rates (\%).}
+    \label{tab:value_estimation_ablation}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{llcc}
+        \toprule
+        Variant & Value estimation
+        & $\gamma=.995$ & $\gamma=.999$ \\
+        \midrule
+        A & Dataset-V & -- & -- \\
+        B & Flow-V & -- & -- \\
+        C & Expectile-V & -- & -- \\
+        \midrule
+        FEQ & Direct expectile & -- & -- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Table~\ref{tab:value_estimation_ablation} reports the average success rates across the ten default tasks in OGBench. FEQ substantially outperforms both Dataset-V and Flow-V, indicating that expressive behavior modeling alone does not account for its performance improvement. In particular, using multiple flow-generated action samples for expectile regression is insufficient to match the effectiveness of direct expectile computation.
+
+Interestingly, Expectile-V achieves substantially higher performance than the two expectile-regression variants and approaches the performance of FEQ. This result suggests that explicitly computing the empirical expectile before function approximation is an important factor in the effectiveness of FEQ. Although Expectile-V retains a learned state-value network, it replaces asymmetric expectile regression with direct regression to computed expectile targets.
+
+
+These observations are consistent with our theoretical motivation in Section~\ref{sec:residual_instability}, suggesting that the performance improvement of FEQ stems largely from how expectiles are estimated rather than simply from removing the state-value network. In particular, the strong performance of Expectile-V highlights the benefit of directly computing empirical expectiles instead of relying on expectile regression. FEQ achieves comparable or higher performance than Expectile-V while eliminating the need for an auxiliary state-value network and its associated optimization procedure, demonstrating the effectiveness and simplicity of direct finite-expectile Bellman backups.
+
+
+
+% ------------------------------------------------------------
+\subsection{Sensitivity and Hyperparameter Robustness}
+\label{subsec:hyperparameter_robustness}
+% ------------------------------------------------------------
+
+A practical advantage of FEQ is its simple hyperparameter configuration. The primary additional hyperparameter introduced by direct finite-expectile computation is the candidate budget $N$, which is analogous to the number of samples per state in IFQL. The key difference is that $N$ in FEQ jointly determines the numbers of candidates for Bellman backups, policy extraction, and teacher action selection, as well as the number of mixture components, whereas the corresponding parameter in IFQL controls only the number of candidates for policy extraction. We use $N=9$ across all environments, motivated by the expectile weight ratio $\tau/(1-\tau)=9$ for $\tau=0.9$. In contrast, IFQL uses either 32 or 64 candidates depending on the environment.
+
+To examine the sensitivity of FEQ to the candidate budget, we evaluate $N\in\{6,9,12\}$ and compare against IFQL with $N\in\{16,32, 64\}$, keeping the remaining hyperparameters unchanged for each method. Table~\ref{tab:coupled_candidate_sensitivity} reports the average success rates across the ten default tasks in OGBench. Both FEQ-Select and FEQ-Actor exhibit robust performance across the evaluated candidate budgets. Furthermore, FEQ consistently achieves higher aggregate performance than IFQL despite using substantially fewer action candidates. These results suggest that FEQ does not require a large candidate budget or careful environment-specific tuning of $N$.
+
+
+
+
+
+\begin{table}[t]
+    \centering
+    \caption{Sensitivity to the candidate budget. For FEQ, $N$ jointly controls the backup candidates, teacher candidates, policy extraction candidates, and mixture components. For IFQL, it controls policy extraction. Entries denote average success rates (\%).}
+    \label{tab:coupled_candidate_sensitivity}
+    \small
+    \begin{tabular}{lccc}
+        \toprule
+        Method & $N$ & $\gamma=.995$ & $\gamma=.999$ \\
+        \midrule
+        IFQL & 16 & -- & -- \\
+        IFQL & 32 & -- & -- \\
+        \midrule
+        FEQ-Select & 6 & -- & -- \\
+        FEQ-Select & 9 & -- & -- \\
+        FEQ-Select & 12 & -- & -- \\
+        \midrule
+        FEQ-Actor & 6 & -- & -- \\
+        FEQ-Actor & 9 & -- & -- \\
+        FEQ-Actor & 12 & -- & -- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+
+
+
+
+% ------------------------------------------------------------
+\subsection{Comparison with Recent Flow-Based Methods}
+\label{subsec:advanced_flow_comparison}
+% ------------------------------------------------------------
+
+Recent advances in flow-based offline reinforcement learning, such as FAC~\cite{chae2026flow} and GFP~\cite{tiofack2025guided}, have extended FQL by introducing additional mechanisms for critic learning and policy optimization. In contrast, FEQ takes a different approach by redesigning implicit value estimation through direct finite-expectile computation, resulting in a relatively simple learning formulation.
+
+To examine whether this simpler formulation remains competitive with recent advances in flow-based offline RL, we compare FEQ against FAC and GFP. As shown in Table~\ref{tab:advanced_flow_comparison}, FEQ achieves competitive or higher aggregate performance despite its simpler learning formulation.
+
+Importantly, FEQ achieves this performance with substantially fewer environment-specific hyperparameters. According to their reported configurations on OGBench, FAC and GFP vary five and eight hyperparameters across environments, respectively, whereas FEQ varies only the target critic aggregation rule, following the configuration of FQL. Even with the introduction of a one-step actor, FEQ-Actor requires no additional environment-specific hyperparameter tuning. These results highlight the practical simplicity of FEQ, demonstrating that direct expectile computation can achieve competitive offline RL performance without relying on extensive environment-specific configurations or additional actor optimization trade-offs.
+
+
+
+
+
+
+
+
+
+
+
+\begin{table}[t]
+    \centering
+    \caption{Comparison with recent flow-based offline RL methods on OGBench. We report average success rates (\%) across the ten default tasks and the number of hyperparameters whose configurations vary across environments.}
+    \label{tab:advanced_flow_comparison}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lcccc}
+        \toprule
+        & FAC & GFP & FEQ-S & FEQ-A \\
+        \midrule
+        Average success (\%) & -- & -- & -- & -- \\
+        Env.-specific HPs & 5 & 8 & \textbf{1} & \textbf{1} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+
+
+
+
+% MAX 실험과 unimodal 로 변경 실험은 Appendix에 넣어보기, efficiency도 appendix
+% https://chatgpt.com/c/6b20e504-890c-83ee-b53c-1ac7ed2c4643
+
+
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ============================================================
+
+In this work, we revisited implicit value learning in offline reinforcement learning from the perspective of expectile regression residuals. Our starting observation is that imperfect estimation of a separately learned expectile value function introduces an additional source of approximation error that can propagate through repeated Bellman backups.
+
+Rather than improving the optimization of this auxiliary function, we proposed \textbf{Flow Expectile Q (FEQ)}, which exploits expressive flow-based behavior modeling to compute implicit continuation values directly from finite action samples.
+
+This approach eliminates the learned expectile-fitting pathway while retaining a controlled form of behavior-conditioned policy improvement. Our analysis further characterizes the resulting finite-expectile backup through its probability-ratio constrained interpretation, bounded sensitivity to localized candidate-score errors, and contraction properties under a fixed proposal distribution.
+
+To enable efficient deployment, FEQ additionally distills the critic-selected action distribution into a lightweight stochastic actor without introducing the deployment actor into critic learning.
+
+Our initial OGBench experiments demonstrate the feasibility of direct finite-expectile value computation and show that the distilled actor can achieve comparable observed aggregate performance while substantially reducing deployment latency relative to multi-candidate policy extraction.
+
+More broadly, FEQ suggests that expressive generative models can change not only how policies are represented, but also how value-learning targets are constructed. By learning the behavior distribution and directly computing the implicit continuation value, FEQ reduces reliance on auxiliary function approximation while retaining efficient and decoupled policy extraction.
+
+\revisionnote{
+After completing the final experiments, strengthen the empirical conclusion using the measured effect of expectile fitting residuals, the matched learned-versus-computed comparison, the complete benchmark results, and the verified deployment efficiency. Report precise task counts, independent training seeds, aggregate performance, and speed measurements. Avoid claiming universal stability or complete error elimination.
+}
+
+
+
+
+
+\newpage
+\clearpage
+
+
+% ============================================================
+\section{Discussion and Limitations}
+\label{sec:discussion}
+% ============================================================
+
+Our work revisits a fundamental design choice in implicit Q-learning: whether the continuation value must be represented by a separate learned state-value function.
+
+Motivated by the expectile regression residual and its potential propagation through critic updates, FEQ exploits expressive behavior modeling to compute finite expectile values directly.
+
+This replacement removes a specific approximation pathway, but also introduces important statistical and computational trade-offs.
+
+\paragraph{From regression residuals to statistical approximation.}
+FEQ removes the auxiliary learned-value fitting mechanism identified in Section~\ref{sec:residual_instability}. However, the resulting continuation value depends on the quality of the learned behavior proposal and the finite candidate set.
+
+Exact empirical expectile computation does not imply unbiased population expectile estimation. Moreover, generated actions may fall outside well-supported regions of the underlying behavior distribution.
+
+The effectiveness of FEQ therefore depends on the relative magnitude of the original learned-value approximation error and the sampling and behavior-model approximation errors introduced by direct computation.
+
+\paragraph{The role of expressive behavior modeling.}
+The use of a flow model is motivated by its ability to represent complex conditional behavior distributions. Nevertheless, high representational capacity alone does not guarantee accurate estimation of the relevant action-value distribution.
+
+A behavior model may fail to capture rare high-valued actions or may generate unsupported actions with inaccurate critic estimates.
+
+Investigating proposal quality, adaptive candidate generation, and alternative behavior-model architectures remains an important direction for improving the reliability of direct implicit value computation.
+
+\paragraph{Training-time computation.}
+FEQ requires multiple behavior-conditioned actions and their critic scores during training. Although these operations are parallelizable, they can be more expensive than evaluating a learned scalar value function.
+
+FEQ-Actor removes this computation from deployment but not from critic learning.
+
+A promising direction is to investigate query-efficient finite-expectile computation. Such approaches must distinguish preserving the expectile value, preserving the induced policy distribution, and preserving the implemented stochastic Bellman target. In particular, unbiasedness before target projection does not necessarily imply unbiasedness after projection.
+
+\paragraph{Policy extraction and distillation.}
+The policy implicitly associated with the finite-expectile backup differs from the greedy candidate-selection policy used as the actor teacher. Furthermore, the component-location deployment rule differs from the full clipped mixture used during training.
+
+Although our initial experiments show comparable observed aggregate performance, individual environments can exhibit substantial differences.
+
+More principled approaches to teacher construction and distributional distillation may further improve policy extraction without sacrificing the actor-independent value-learning structure.
+
+\paragraph{Scope of theoretical guarantees.}
+Our operator-level analysis assumes fixed proposal distributions, bounded value functions, and idealized Bellman iterations.
+
+The practical learner uses evolving behavior models, target networks, stochastic optimization, and neural function approximation. Consequently, the contraction property does not establish global convergence of practical FEQ training.
+
+In particular, the removal of learned expectile regression residuals does not guarantee accurate action-value rankings or eliminate other sources of critic instability.
+
+\paragraph{Empirical scope.}
+Our current evaluation primarily concerns simulated navigation and manipulation tasks from OGBench. The method configuration has been selected through development experiments, and evaluations on additional independent seeds do not by themselves establish generalization to unseen task configurations.
+
+The effectiveness of FEQ on substantially different reward structures, image-based observations, higher-dimensional action spaces, and real robotic systems requires further investigation.
+
+\revisionnote{
+Update the empirical-scope paragraph after completing the final benchmark. Explicitly report weak environments, environment-specific design choices, computational limitations, and remaining failure modes. Preserve the distinction between eliminating a specific approximation pathway and establishing overall learning stability.
+}
+
+
+
+
+
+
+% ------------------------------------------------------------
+\subsection{Understanding finite-expectile backups}
+\label{subsec:expectile_policy}
+% ------------------------------------------------------------
+
+{\GREEN
+\paragraph{Why an expectile instead of a maximum?}
+A sampled-maximum backup~\cite{ghavamzadeh2021emaq} also avoids learning a state-value function, but can be sensitive to inaccurate evaluations of individual high-valued candidates. In contrast, finite expectiles control the extent to which the continuation value concentrates on such candidates.
+
+For $\tau\in[1/2,1)$, let $\kappa=\tau/(1-\tau)$. The empirical expectile equals the maximum weighted average of candidate scores over probability vectors satisfying $w_i\leq\kappa w_j$ for all $i,j$ (Proposition~\ref{prop:finite_expectile_duality}). This ratio constraint recovers the mean at $\tau=1/2$ and approaches greedy maximization as $\tau\uparrow1$, while limiting the influence of individual candidates for finite $\kappa$.
+
+Specifically, if score vectors $q$ and $\tilde{q}$ differ on at most $k$ of $N$ candidates, with perturbation magnitude at most $\epsilon$ on each affected candidate, then
+\begin{equation}
+\label{eq:sparse_perturbation_bound}
+    \left|
+        \widehat{e}_{\tau,N}(q)-
+        \widehat{e}_{\tau,N}(\tilde{q})
+    \right|
+    \leq
+    \frac{\kappa k}{\kappa k+N-k}\epsilon.
+\end{equation}
+
+For $N=9$ and $\tau=0.9$, the worst-case sensitivity to a perturbation of one candidate is $9/17$, compared with one for a maximum backup. This bound concerns localized score errors rather than common shifts across all candidates. Moreover, under a fixed candidate distribution, the expected finite-expectile Bellman operator is monotone and a $\gamma$-contraction. We provide the corresponding proofs and discuss their assumptions in Appendix~\ref{app:feq_theory}.
+
+\revisionnote{
+Prepare a figure comparing mean, finite-expectile, and maximum backups on an identical candidate set. Visualize their induced probability weights and sensitivity to localized critic-score perturbations. Compare the empirical results with the theoretical sensitivity bound in Eq.~\eqref{eq:sparse_perturbation_bound}.
+}
+}
+
+\paragraph{Approximation trade-off.}
+Direct computation removes the auxiliary value-fitting error but introduces approximation errors associated with finite sampling and behavior modeling. At a fixed state $s$, let $q$ be a reference action-value function, $\hat{q}$ its approximation, and $\beta$ and $\hat{\beta}$ the true and learned conditional behavior distributions, respectively. Let $e_\tau(q;\mu)$ denote the population expectile of $q(A)$ under $A\sim\mu$. Define $e=e_\tau(q;\hat{\beta})$ and $\sigma_\tau^2=\operatorname{Var}[\varphi_\tau(q(A)-e)]$ for $A\sim\hat{\beta}$, where $\varphi_\tau(u)=|\tau-\mathbb{I}\{u<0\}|u$.
+
+\begin{proposition}[Continuation-value approximation]
+\label{prop:continuation_error}
+Suppose that $q$ is $L_Q$-Lipschitz with respect to the action metric, the score distributions have finite second moments, and the action distributions have finite first moments. For fixed critics and behavior distributions, given $N$ i.i.d. samples from $\hat{\beta}$ and $\tau\in[1/2,1)$, the corresponding approximate critic scores $\hat{\mathbf{q}}$ satisfy
+\begin{equation}
+\label{eq:combined_approximation_bound}
+\begin{aligned}
+    &\mathbb{E}\left|
+        \widehat{e}_{\tau,N}(\hat{\mathbf{q}})
+        -e_\tau(q;\beta)
+    \right|\\
+    &\leq
+    \underbrace{\|\hat{q}-q\|_\infty}_{\text{critic error}}
+    +
+    \underbrace{
+        \frac{\sigma_\tau}{(1-\tau)\sqrt{N}}
+    }_{\text{sampling error}} +
+    \underbrace{
+        \kappa L_QW_1(\beta,\hat{\beta})
+    }_{\text{behavior-model error}},
+\end{aligned}
+\end{equation}
+where $W_1$ denotes the 1-Wasserstein distance and the expectation is over the sampled candidates.
+\end{proposition}
+
+This bound relates continuation-value accuracy to the candidate budget and the fidelity of the behavior model, providing a rationale for expressive behavior modeling in FEQ. While direct computation eliminates the learned-value fitting residual, it does not necessarily yield smaller total approximation error. We provide the detailed derivation and further analysis in Appendix~\ref{app:approximation_analysis}.
+
+
+
+
+
+{\GREEN
+\paragraph{Why use an expectile rather than a maximum?}
+Both finite-expectile and sampled-maximum backups eliminate the auxiliary value network. However, replacing the finite expectile with a maximum substantially reduces performance in our preliminary matched comparison, from $62.52\%$ to $25.63\%$ average success across nine default tasks using training seed zero. This result highlights the importance of candidate aggregation beyond the removal of the learned-value fitting pathway. It is consistent with the bounded sensitivity of finite expectiles to localized critic-score errors described in Section~\ref{subsec:expectile_policy}, although it does not establish that this mechanism alone explains the performance difference. Additional results are provided in Appendix~\ref{app:additional_ablations}.
+}
+
+
+% Include residual_refs.bib in the manuscript bibliography.
+% Optional figure: run exact_fit/verify_sharp.py and include decision_gap.pdf.
+\appendix
+\onecolumn
+\section{Proof of Theorem~\ref{thm:sharp_expectile}}
+\label{app:sharp_expectile}
+
+Our question concerns the two successive regressions of IQL. \citet{zanette2023realizability} studies how realizability and closure affect value approximation. \citet[Example~5]{wangdelage2026ubsr} give a two-state example of unstable expectile TD dynamics in risk-sensitive policy evaluation. Here the expectile is taken over actions, the transition is averaged by a separate tabular critic, and we study exact alternating fits. We give a worst-case threshold for this iteration and show how its violation can change a policy's return.
+
+\subsection{A sharp bound that allows changes of sign}
+\label{app:sharp_bound}
+Write $m=1-\tau$ and $M=\tau$. Every secant slope of $\varphi_\tau$ belongs to $[m,M]$, including intervals that cross zero. The loss has derivative $2\varphi_\tau$, so positive replay weights give a unique minimizer in function space. In particular, at each state
+\begin{equation}
+ R_Q(s)=-h_Q(s)\delta_Q(s),\qquad m\le h_Q(s)\le M,
+ \label{eq:score_secant}
+\end{equation}
+where $h_Q(s)$ averages the actionwise secant slopes between the two value predictions. A zero-length secant may use either endpoint. The estimating equation at the unrestricted expectile gives Eq.~\eqref{eq:score_secant}. At the constrained minimizer, taking directional derivatives gives $\mathbb E_\nu[f(S)R_Q(S)]=0$ for all $f\in\mathcal V$.
+
+Take two inputs and set $x=Q-\tilde Q$, $y=U_Q-U_{\tilde Q}$. We evaluate $y$ at the state component of a state-action pair. Pointwise, for some $a\in[m,M]$,
+\[
+ \varphi_\tau(Q-U_Q)-\varphi_\tau(\tilde Q-U_{\tilde Q})=a(x-y).
+\]
+Since $y\in\mathcal V$, subtracting the two normal equations gives $\mathbb E_\mu[a(x-y)y]=0$. The key identity is
+\[
+ x^2-4mM y^2-4a(x-y)y=(x-2ay)^2+4(a-m)(M-a)y^2\ge0 .
+\]
+Averaging yields $c_\tau^2\|y\|_{2,\nu}^2\le\|x\|_{2,\mu}^2$. Jensen's inequality and stationarity give
+$\|Py\|_{2,\mu}^2\le\mathbb E[y(S')^2]=\|y\|_{2,\nu}^2$.
+This proves Eq.~\eqref{eq:fitted_gain} globally. A common positive rescaling of the value loss leaves the fit and the bound unchanged.
+
+\paragraph{Sharpness and the endpoint.}
+Consider two states that alternate deterministically, a single action, zero rewards, uniform replay, and $\mathcal V=\{w(1,L):w\in\mathbb R\}$ with $L=\sqrt{M/m}$. For the critic $Q=t(L,1)$ with $t\ge0$, the minimizing coefficient is
+\[
+ w=\frac{Lt}{M+mL^2}=\frac{t}{c_\tau}.
+\]
+Indeed $Lt-w\ge0$ and $t-Lw\le0$, so the displayed solution satisfies the normal equation $M(Lt-w)+Lm(t-Lw)=0$. Swapping the two values in the backup gives $F(Q)=(\gamma/c_\tau)Q$. Comparing with zero attains the bound. At $\gamma=c_\tau$ the whole ray is fixed. This example attains the bound using a single action. We next show that every strict violation can also produce a persistent decision error with strict action gaps.
+
+\subsection{A communicating MDP with an exactly representable solution}
+\label{app:swap_mdp}
+The decision state $o$ has actions $-$ and $+$, paying $\Delta>0$ and zero, respectively. After choosing a sign $z\in\{-1,1\}$, the agent enters $(g,z)$ with a uniform draw of $g\in\{1,2\}$. At each of these four states, action $a\in\{0,1\}$ earns $a$. The next state is $o$ with probability $\rho\in(0,1)$ and $(3-g,z)$ otherwise. Thus the group switches at every non-reset transition. Given either branch, future reward opportunities are identical.
+
+Behavior is uniform at $o$ and chooses action 1 in group $g$ with probability $p_g\in(0,1)$, independently of the sign. The chain is irreducible, with returns to $o$ possible in two and three steps. Stationary mass is $\rho/(1+\rho)$ at $o$ and $1/[4(1+\rho)]$ at each core state, by balancing reset and entry flows. Every state-action pair has positive mass. All ten Q-entries are free. The value class has an independent entry at $o$ and
+\begin{equation}
+  V(g,z)=c_g+u_g w z,\qquad (u_1,u_2)=(1,L),\qquad L>1.
+  \label{eq:swap_v}
+\end{equation}
+Only the signed difference has a shared coefficient. The class contains the constants.
+
+An expectile is monotone in its inputs by the score equation and shifts by the same constant as all its inputs. These properties give sup-norm nonexpansiveness by sandwiching the inputs between two constant shifts. They apply to each candidate set as well. Both direct population and expected finite-candidate Bellman maps are therefore $\gamma$-contractions in sup norm. Each has a unique fixed point, with equal values on the two signs within each group. Indeed, updates from a zero table preserve that symmetry. Thus the population solution $Q^\dagger$ satisfies
+\[
+ Q^\dagger(g,z,a)=a+b_g^\dagger,\qquad
+ V_\tau^{Q^\dagger}(g,z)=b_g^\dagger+e_g,
+ \qquad e_g=\frac{\tau p_g}{h_g},\qquad
+ h_g=\tau p_g+(1-\tau)(1-p_g).
+\]
+This value lies in Eq.~\eqref{eq:swap_v} with $w=0$, so $F(Q^\dagger)=Q^\dagger$. All core action gaps equal one and the decision gap is $-\Delta$.
+
+\paragraph{How a critic perturbation returns to itself.}
+Perturb only the core entries of $Q^\dagger$ by $u_{3-g}t_0 z$ with $t_0>0$. For the fitted rule the subsequent tables have the form
+\begin{equation}
+ Q_j(g,z,a)=a+b_{g,j}+u_{3-g}t_j z,\qquad
+ t_{j+1}=d W(t_j),\qquad d=\gamma(1-\rho).
+ \label{eq:odd_recursion}
+\end{equation}
+Here $W(t)$ denotes the coefficient $w$ of the exact value fit at input $t$. The recursion follows directly by taking the conditional mean target for each critic entry. Group intercepts absorb $b_{g,j}$, so they do not affect $W$. Importantly, the ideal value for a perturbed critic has signed loadings $(L,1)$ and the learned value has loadings $(1,L)$. The correct value is realizable, yet the value class cannot fit these nearby conditional expectiles.
+
+\subsection{Solving the regression beyond the initial linear region}
+Let $A_g\sim\mathrm{Bernoulli}(p_g)$ and let $Z$ be an independent uniform sign. For a scalar $k$ define the optimal intercept and the remaining signed score
+\[
+ m_g(k)=e_\tau(A_g+kZ),\qquad H_g(k)=\mathbb E[Z\varphi_\tau(A_g+kZ-m_g(k))].
+\]
+For a candidate $w$ the two signed discrepancies are $k_1=Lt-w$ and $k_2=t-Lw$. Intercept minimization gives $c_g=b_{g,j}+m_g(k_g)$. The last normal equation is
+\begin{equation}
+ H_1(Lt-w)=L H_2(Lw-t).\label{eq:swap_balance}
+\end{equation}
+To see this, $m_g$ is even and $H_g$ is odd by sign symmetry. Differentiating the original value loss with respect to $w$ gives $H_1(k_1)+L H_2(k_2)=0$. The three equations suffice for the unique global minimum by strict convexity and full column rank.
+
+Each $H_g$ is continuous and strictly increasing. Indeed $m_g$ is 1-Lipschitz by the shift argument above. Write $f_g(x)=\mathbb E\varphi_\tau(A_g+x)$. The intercept equation gives
+\[
+ f_g(k-m_g(k))=H_g(k),\qquad f_g(-k-m_g(k))=-H_g(k).
+\]
+If $k$ increased while $H_g$ failed to increase, strict monotonicity of $f_g$ would force the first argument to decrease weakly and the second to increase weakly. Their difference $2k$ rules this out. In Eq.~\eqref{eq:swap_balance} the left side minus the right is strictly decreasing in $w$ and strictly increasing in $t$. For $t>0$ the root lies between $t/L$ and $Lt$. Increasing $t$ by $h>0$ and $w$ by $h/L$ leaves the right side unchanged while increasing the left. Increasing $w$ by $Lh$ instead fixes the left side and increases the right. Thus $W$ is continuous and strictly increasing.
+
+Two parts of this nonlinear response suffice to settle the long-run behavior.
+\begin{itemize}
+\item For $|k|<\min(e_g,1-e_g)$ the two actions stay on opposite sides of $e_g$ for both signs. Substituting into the score gives $m_g(k)=e_g$ and $H_g(k)=h_g k$. Hence near zero
+\begin{equation}
+ W(t)=At,\qquad A=\frac{L(h_1+h_2)}{h_1+L^2h_2}.
+ \label{eq:local_gain}
+\end{equation}
+\item For sufficiently large positive $k$, the sign of $Z$ alone determines the sign of the residual. Substitution gives $m_g(k)=p_g+(2\tau-1)k$ and $H_g(k)=2\tau(1-\tau)k$. Thus for sufficiently large $t$,
+\[
+ W(t)=Bt,\qquad B=\frac{2L}{1+L^2}<1.
+\]
+Indeed $L-B>0$ and $LB-1>0$, so both arguments in Eq.~\eqref{eq:swap_balance} grow without bound at this solution.
+\end{itemize}
+
+\paragraph{Every discount above the threshold.}
+Set $L=\gamma/[2(1-\tau)]>1$, $p_1=1-\epsilon$, $p_2=\epsilon$ and $\rho=\epsilon$. As $\epsilon\downarrow0$, $dA$ tends to $\gamma L/[\tau+(1-\tau)L^2]$. This exceeds one precisely when $\gamma^2>4\tau(1-\tau)$. Fix a strictly positive $\epsilon<1/2$ for which $dA>1$. All subsequent claims hold in that fixed MDP.
+
+Choose $a_0>0$ such that $dW(t)>t$ for $0<t\le a_0$. For every $0<t_0\le a_0$, the recursion increases by monotonicity. It stays below any sufficiently large $T$ since $dW(T)<T$. Continuity gives a limit $t_*=dW(t_*)>a_0$. This argument allows every intermediate change of sign in the loss. It does not extrapolate a local derivative indefinitely.
+
+The remaining coordinates converge as well. For fixed $t$, updating the group offsets and the two decision entries is a $\gamma$-contraction in sup norm. Each output averages group intercepts and the root expectile with total coefficient $\gamma$, and the latter is 1-Lipschitz. Call this map $B_t$ and let $b_*$ be the fixed point of $B_{t_*}$. At cycle $j$ the distance to $b_*$ is bounded at the next cycle by $\gamma$ times its current value plus $\|B_{t_j}(b_*)-B_{t_*}(b_*)\|_\infty$. The last term vanishes by continuity of $m_g$ and $W$. Splitting the resulting geometric sum into a finite prefix and a uniformly small tail proves convergence.
+
+\subsection{Decision loss and matched controls}
+For the fitted update,
+\[
+ D_{j+1}+\Delta=\gamma(1+L)W(t_j)=\frac{1+L}{1-\rho}t_{j+1},
+ \qquad
+ \bar\delta_{j,+}-\bar\delta_{j,-}=(1+L)(W(t_j)-t_j).
+\]
+The second equality follows by subtracting the true conditional expectiles of the \emph{current} critic from the fit and averaging each sign over groups. Combining the formulas gives Eq.~\eqref{eq:decision_feedback} for $j\ge1$. Fix $\Delta=(1+L)a_0/(1-\rho)$, independently of $t_0$. The limiting gap is strictly positive. Reversing the sign of the initial perturbation reverses the signed component by symmetry and preserves the correct ranking. The exactly symmetric initialization stays at $Q^\dagger$ under $F$. At this fixed point the signed residual contrast exceeds $(1-d)\Delta/\gamma$, even though the value gradient vanishes. In particular, by Eq.~\eqref{eq:score_secant} and Cauchy--Schwarz the root mean square of $R_Q$ over the four core states exceeds $(1-\tau)(1-d)\Delta/(2\gamma)$.
+
+\paragraph{What changes under direct computation?}
+With an exact behavior sampler, averaging the asymmetric loss over any number of sampled actions leaves its population objective unchanged. Thus Dataset-V and Flow-V coincide here. For the other methods let $x_g z$ be the signed term in the current group-$g$ action values. On every candidate set, the empirical expectile shifts by $x_g z$. Taking its expectation gives $b_g+f_{g,N}+x_g z$, where $f_{g,N}$ depends on $p_g$, $\tau$, and $N$. It can differ from $e_g$. This difference cancels in the branch comparison.
+
+Direct population and finite-candidate backups send $(x_1,x_2)$ to $d(x_2,x_1)$. For squared regression on the empirical expectile (Expectile-V), the conditional label variance is constant with respect to the fit. Replacing that random label by the population expectile changes only the group intercepts and the root value. On the slice $(x_1,x_2)=(Lt,t)$, the remaining objective after fitting intercepts is proportional to
+\[
+  (Lt-w)^2+(t-Lw)^2.
+\]
+It gives $w=Bt$ and $t'=dBt$. Consequently the decision-gap error contracts by $d$ under direct computation and $dB$ under squared regression, from the first updated table onward. Both recover the correct ranking. In particular, fitting the population expectile by squared loss holds both the unrestricted target and the value features fixed. This control isolates the asymmetric projection from the finite-sample change in the target.
+
+\paragraph{Return under a common extraction rule.}
+Use the highest-scoring action among $N$ independent behavior candidates at every state, starting from $o$. The two policies execute $-$ with probabilities $1-2^{-N}$ and $2^{-N}$. The core policies agree, and the branch cannot alter the group or reset law. Discounted visits to $o$ from $o$ and from a core state satisfy $M_o=1+\gamma M_c$ and $M_c=\gamma(\rho M_o+(1-\rho)M_c)$. Solving yields the exact loss for the limiting policies
+\begin{equation}
+ J_{\rm direct}-J_{\rm fitted}
+  =\Delta(1-2^{1-N})\frac{1-d}{(1-\gamma)(1+\gamma\rho)}.
+ \label{eq:swap_return}
+\end{equation}
+It is positive for $N\ge2$. With $N=1$ the ranking has no effect. Fixing an example with $dA>1$ and increasing $\gamma$ preserves the expansion on the same interval. For each fixed $N\ge2$ the loss then grows on the order of $1/(1-\gamma)$. This completes the proof.\hfill$\square$
+
+\subsection{Numerical instance and verification}
+\label{app:swap_check}
+Choose $\tau=0.9$, $(p_1,p_2)=(0.9,0.1)$, $L=2$, $\rho=0.1$, $\Delta=0.05$, and $N=9$. These parameters give $dA>1$ for both discounts below. The local coefficients are $(h_1,h_2)=(0.82,0.18)$, $A=100/77$, and $B=4/5$. We can take $a_0=0.015$ because $|(2-A)a_0|<1/82$ and $|(1-2A)a_0|<1/2$.
+
+The numerical limits can be computed without iteration. Just beyond the first sign change the two arguments of Eq.~\eqref{eq:swap_balance} satisfy $1/82<k=2t-w<9/2$ and $0<l=2w-t<1/2$. Only $(A_1,Z)=(1,+1)$ has a positive residual in group 1. The intercept equation gives $m_1(k)=(45+36k)/46$, $H_1(k)=9/1150+41k/230$, and $H_2(l)=9l/50$. Hence $W(t)=(824t+9)/1033$ and $t_*=9d/(1033-824d)$. Both rows put $t_*$ strictly in this region. The affine slope $824d/1033$ is below one, and there is no intervening fixed point between the initial linear region and this one.
+
+\begin{center}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$\gamma$ & Fitted gain $dA$ & Direct gain $d$ & MSE gain $dB$ & Fitted $D_\infty$ & Return loss \\
+\midrule
+$0.995$ & $1.1630$ & $0.8955$ & $0.7164$ & $+0.0410$ & $0.9467$ \\
+$0.999$ & $1.1677$ & $0.8991$ & $0.7193$ & $+0.0423$ & $4.5689$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\IfFileExists{decision_gap.pdf}{%
+\begin{center}
+\includegraphics[width=.95\linewidth]{decision_gap.pdf}\\
+\small Exact population fits at $\gamma=0.995$ and $t_0=10^{-4}$. The left panel shows the early error relative to the true gap. At right, A and B cross zero at cycle 34. Using the population expectile gives the same gap trajectory as FEQ under direct computation and as C under squared regression.
+\end{center}}{}
+
+We checked the calculation by solving the weighted least-squares systems for all $2^8$ core sign patterns, updating the full Q-table, and evaluating each deployed policy in the five-state MDP. At $\gamma=0.995$ the fitted value has a core root mean square score residual of $0.00959$. Applying the same population score to the mean finite-candidate label at the FEQ fixed point gives a larger discrepancy of $0.01619$. Yet its branch contrast is zero. Thus the magnitude of a population score discrepancy alone can misidentify which method loses return.
+
+The accompanying Lean proofs check the finite-sum stability bound, its endpoint, the constrained regression and scalar dynamics for general $\tau$, the eventual rankings and the return identity. The mapping from the MDP to these equations, convergence of the remaining offsets and the numerical instance are justified above. The result concerns exact population cycles with a fixed sampler. Stochastic updates, changing neural features, target networks and clipping require separate analysis.

@@ -1,3 +1,59 @@
+FEQ manuscript theorem on the sharp stability threshold
+
+The manuscript source is ../current_paper.tex, from the section
+"Expectile Regression Residuals and Learning Instability" to the start of
+"Flow Expectile Q", with its proof at the end of the manuscript. Add
+residual_refs.bib to the bibliography databases when assembling the paper.
+Copy decision_gap.pdf next to the manuscript to include the numerical figure.
+The full source is an in-progress ICML draft. The standalone excerpt uses
+a standard article layout with a short recap of the two referenced equations.
+
+The new theorem uses a tabular critic and swaps groups at each non-reset
+transition. The earlier paper below, feq_exact_fit.tex, has a restricted
+critic and self-loops. Its threshold and numerical results belong to that
+earlier construction only.
+
+From this directory, after installing the dependencies described below,
+run the following to check the new theorem and reproduce the excerpt.
+
+    lake build FEQ.SharpSeparation
+    lake env lean AuditSharp.lean
+    ./verify_kernel.sh --sharp
+    repo="$(git rev-parse --show-toplevel)"
+    out="$repo/logs/archive/codex/ukjo1/error_propagation/theory/sharp_residual"
+    OPENBLAS_NUM_THREADS=1 python verify_sharp.py --output "$out"
+    python render_sharp.py --output "$out"
+
+The numerical check uses NumPy and Matplotlib. It enumerates the 256 core
+sign patterns and solves the 10-entry Bellman system. It tests both initial
+signs, two main discounts, both sides of the threshold at six expectile
+levels and five bank sizes. The figure and CSV files contain deterministic
+population iterations. The PDF needs pdfLaTeX, BibTeX and newtxtext.
+
+Map from the mathematical argument to the Lean modules
+
+* SharpBound.lean proves the secant and normal-equation argument and the
+  finite-sum contraction bound (fitted_cycle). OptimalAlong only requires
+  optimality along the line joining the two fits, which follows from
+  global minimization over the common linear class.
+* Profile.lean constructs and analyzes the group intercept and signed
+  score under the Bernoulli action law for arbitrary tau in (1/2,1).
+* Swap.lean solves the constrained regression, certifies global
+  optimality and identifies the near-zero and large-input gains.
+* SharpSeparation.lean proves endpoint sharpness, the existence of an
+  expanding full-support parameter choice above threshold, convergence
+  of the scalar iteration, persistent rank reversal, the residual identity,
+  the finite-candidate score inequality and the return loss from the
+  deployed policies' Bellman equations. AuditSharp.lean lists the public
+  results checked independently with Nanoda.
+
+The mathematical appendix connects the MDP and the scalar equations,
+derives the best-of-N probabilities and proves convergence of the
+remaining offsets. It also derives the numerical branch used in the
+table. These steps are not claimed as Lean formalizations.
+
+-----------------------------------------------------------------------
+
 FEQ exact-fit separation
 
 Read feq_exact_fit.tex for the theorem, full proof and assumptions. The PDF,
