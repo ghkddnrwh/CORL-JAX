@@ -1,6 +1,6 @@
 """Decoupled Delayed IFQL (DDIFQL), offline ORL-SMOOTH runner.
 Adapted from the supplied IFQL runner (upstream commit e8cd16eb490332924dfa2492097219f181765933).
-Paired Q/V ensembles, cyclic delayed cross-filtering, behavioral flow matching,
+Paired Q/V ensembles, delayed cross/self filtering, behavioral flow matching,
 and configurable min/mean best-of-N action selection. Upstream MIT license below.
 """
 
@@ -158,6 +158,7 @@ class TrainConfig:
     q_agg: str = "mean"  # min, mean, both (evaluation only)
     ensemble_size: int = 2
     delayed_update_period: int = 250
+    delayed_expectile_index_mode: str = "cross"  # cross, self
 
     # Logging / saving. No automatic algorithm-name suffixes.
     project: str = "ORL-SMOOTH"
@@ -197,6 +198,8 @@ def refresh_algorithm_names(config: TrainConfig) -> None:
 
 
 def validate_config(config: TrainConfig) -> None:
+    if config.delayed_expectile_index_mode not in ("cross", "self"):
+        raise ValueError("delayed_expectile_index_mode must be cross or self")
     if config.q_agg not in ("min", "mean", "both"):
         raise ValueError("q_agg must be min, mean, or both")
     if config.eval_mode not in ("periodic", "last_n"):
@@ -1256,8 +1259,11 @@ class DDIFQLAgent(flax.struct.PyTreeNode):
         delayed_q = self.network.select('target_critic')(batch['observations'], actions=batch['actions'], params=params)
         delayed_v = self.network.select('value')(batch['observations'], params=params)
         n = self.config['ensemble_size']
-        phase = self.total_it // self.config['delayed_update_period']
-        shift = 0 if n == 1 else 1 + phase % (n - 1)
+        if n == 1 or self.config['delayed_expectile_index_mode'] == 'self':
+            shift = 0
+        else:
+            phase = self.total_it // self.config['delayed_update_period']
+            shift = 1 + phase % (n - 1)
         indices = (jnp.arange(n) + shift) % n
         adv = jax.lax.stop_gradient((delayed_q - delayed_v)[indices])
         value_loss = self.expectile_loss(adv, jax.lax.stop_gradient(q) - v, self.config['expectile']).mean()
@@ -1496,6 +1502,7 @@ def config_to_agent_config(config: TrainConfig) -> Dict[str, Any]:
         expectile=float(config.expectile),
         ensemble_size=int(config.ensemble_size),
         delayed_update_period=int(config.delayed_update_period),
+        delayed_expectile_index_mode=config.delayed_expectile_index_mode,
         num_samples=int(config.num_samples),
         flow_steps=int(config.flow_steps),
         encoder=config.encoder,
