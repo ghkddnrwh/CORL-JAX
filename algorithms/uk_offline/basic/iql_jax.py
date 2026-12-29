@@ -150,7 +150,7 @@ class TrainConfig:
     num_critics: int = 2
     critic_aggregation: str = "min"  # "min" or "mean" for the V expectile target
     # None follows critic_aggregation, preserving existing min/min and mean/mean behavior.
-    actor_critic_aggregation: Optional[str] = None  # "min" or "mean" for actor advantages
+    actor_critic_aggregation: Optional[str] = None  # "min", "mean", or "both" for actor advantages
 
     # Standalone actor refit output directory.
     # Refit reuses the shared training schedule fields above:
@@ -205,8 +205,8 @@ def validate_config(config: TrainConfig) -> None:
     assert config.n_hidden > 0
     assert config.num_critics > 0
     assert config.critic_aggregation in ("min", "mean"), "critic_aggregation must be min or mean"
-    assert config.actor_critic_aggregation in (None, "min", "mean"), (
-        "actor_critic_aggregation must be None, min or mean"
+    assert config.actor_critic_aggregation in (None, "min", "mean", "both"), (
+        "actor_critic_aggregation must be None, min, mean or both"
     )
     assert config.actor_refit_dir_name != ""
     if config.mode == "refit":
@@ -784,6 +784,7 @@ class IQLJAX:
         self.num_critics = int(num_critics)
         self.critic_aggregation = critic_aggregation
         self.actor_critic_aggregation = actor_critic_aggregation or critic_aggregation
+        self.primary_agg = "mean" if self.actor_critic_aggregation == "both" else self.actor_critic_aggregation
         self.device = device if device is not None else jax.devices()[0]
 
         if self.hidden_dim <= 0:
@@ -798,8 +799,8 @@ class IQLJAX:
             raise ValueError("hard_target_update_freq must be a positive integer")
         if self.critic_aggregation not in ("min", "mean"):
             raise ValueError("critic_aggregation must be 'min' or 'mean'")
-        if self.actor_critic_aggregation not in ("min", "mean"):
-            raise ValueError("actor_critic_aggregation must be 'min' or 'mean'")
+        if self.actor_critic_aggregation not in ("min", "mean", "both"):
+            raise ValueError("actor_critic_aggregation must be min, mean or both")
 
         if iql_deterministic:
             self.actor_def = DeterministicPolicy(
@@ -861,7 +862,9 @@ class IQLJAX:
         self.initial_actor_opt_state = tree_to_device(self.initial_actor_opt_state, self.device)
         self.initial_actor_key = tree_to_device(self.initial_actor_key, self.device)
         self._train_step = self._build_train_step()
-        self._actor_refit_step = self._build_actor_refit_step()
+        self._actor_refit_step = self._build_actor_refit_step(self.primary_agg)
+        self.min_actor_state = self.make_initial_actor_state() if self.actor_critic_aggregation == "both" else None
+        self._min_actor_step = self._build_actor_refit_step("min") if self.actor_critic_aggregation == "both" else None
 
     def _apply_actor(self, actor_params: Any, observations: jnp.ndarray, training: bool, rng: Optional[jnp.ndarray] = None):
         if self.actor_dropout is not None and training:
@@ -888,7 +891,7 @@ class IQLJAX:
         iql_deterministic = self.iql_deterministic
         num_critics = self.num_critics
         critic_aggregation = self.critic_aggregation
-        actor_critic_aggregation = self.actor_critic_aggregation
+        actor_critic_aggregation = self.primary_agg
         use_dropout = self.actor_dropout is not None
         actor_apply_fn = self.actor_def.apply
 
@@ -1024,7 +1027,12 @@ class IQLJAX:
         return train_step
 
     def train(self, batch: TensorBatch) -> Dict[str, float]:
-        self.state, log_dict = self._train_step(self.state, batch)
+        old_state = self.state
+        new_state, log_dict = self._train_step(old_state, batch)
+        if self.actor_critic_aggregation == "both":
+            self.min_actor_state, min_log = self._min_actor_step(self.min_actor_state, old_state, batch)
+            log_dict = {**log_dict, **{f"actor/min/{k}": v for k, v in min_log.items()}}
+        self.state = new_state
         return {key: float(jax.device_get(value)) for key, value in log_dict.items()}
 
     def actor_act(self, actor_params: Any, state: np.ndarray) -> np.ndarray:
@@ -1061,12 +1069,12 @@ class IQLJAX:
             np.asarray(episode_successes, dtype=np.float32),
         )
 
-    def _build_actor_refit_step(self):
+    def _build_actor_refit_step(self, aggregation):
         q_apply = self.q_def.apply
         v_apply = self.v_def.apply
         actor_tx = self.actor_tx
         beta = self.beta
-        actor_critic_aggregation = self.actor_critic_aggregation
+        actor_critic_aggregation = aggregation
         iql_deterministic = self.iql_deterministic
         use_dropout = self.actor_dropout is not None
         actor_apply_fn = self.actor_def.apply
@@ -1166,7 +1174,9 @@ class IQLJAX:
         save_dir: Optional[Union[str, Path]] = None,
         log_wandb: bool = False,
         log_extra: Optional[Dict[str, Any]] = None,
+        aggregation: Optional[str] = None,
     ) -> Tuple[ActorState, Dict[str, Any]]:
+        refit_step = self._actor_refit_step if aggregation is None or aggregation == self.primary_agg else self._build_actor_refit_step(aggregation)
         refit_log: Dict[str, Any] = {
             f"{prefix}/final_loss": np.nan,
             f"{prefix}/final_bc_loss": np.nan,
@@ -1232,7 +1242,7 @@ class IQLJAX:
 
         for fit_step in range(1, steps + 1):
             batch = replay_buffer.sample(batch_size)
-            actor_state, step_log = self._actor_refit_step(actor_state, self.state, batch)
+            actor_state, step_log = refit_step(actor_state, self.state, batch)
             step_log = {key: float(jax.device_get(value)) for key, value in step_log.items()}
 
             refit_log[f"{prefix}/final_loss"] = step_log["loss"]
@@ -1247,12 +1257,15 @@ class IQLJAX:
                 and (fit_step % eval_interval == 0 or fit_step == steps)
             )
             if should_eval:
+                eval_np_state, eval_py_state = np.random.get_state(), random.getstate()
                 eval_scores, eval_successes = self.eval_actor(
                     eval_env,
                     actor_state.params,
                     n_episodes=eval_episodes,
                     seed=eval_seed,
                 )
+                np.random.set_state(eval_np_state)
+                random.setstate(eval_py_state)
                 normalized_eval_scores = normalize_episode_scores(eval_env, eval_scores)
 
                 eval_score_mean = float(np.mean(eval_scores))
@@ -1307,6 +1320,8 @@ class IQLJAX:
     def state_dict(self) -> Dict[str, Any]:
         return {
             "iql_state": serialization.to_state_dict(self.state),
+            "actor_critic_aggregation": self.actor_critic_aggregation,
+            **({"min_actor_state": serialization.to_state_dict(self.min_actor_state)} if self.actor_critic_aggregation == "both" else {}),
             "initial_actor_params": serialization.to_state_dict(self.initial_actor_params),
             "initial_actor_opt_state": serialization.to_state_dict(self.initial_actor_opt_state),
             "initial_actor_key": serialization.to_state_dict(self.initial_actor_key),
@@ -1334,6 +1349,8 @@ class IQLJAX:
         self.initial_actor_params = tree_to_device(self.initial_actor_params, self.device)
         self.initial_actor_opt_state = tree_to_device(self.initial_actor_opt_state, self.device)
         self.initial_actor_key = tree_to_device(self.initial_actor_key, self.device)
+        if self.actor_critic_aggregation == "both" and "min_actor_state" in state_dict:
+            self.min_actor_state = tree_to_device(serialization.from_state_dict(self.min_actor_state, state_dict["min_actor_state"]), self.device)
 
 
 def save_pickle(path: Union[str, Path], obj: Any) -> None:
@@ -1613,6 +1630,13 @@ def _train_impl(config: TrainConfig):
         device=jax_device,
     )
 
+    def validate_actor_checkpoint(payload):
+        saved_agg = payload.get("actor_critic_aggregation")
+        if saved_agg is not None and saved_agg != trainer.actor_critic_aggregation:
+            raise ValueError("Checkpoint actor aggregation mismatch; use refit or matching checkpoint.")
+        if trainer.actor_critic_aggregation == "both" and "min_actor_state" not in payload:
+            raise ValueError("Cannot resume both-mode training without min actor state; use refit or a new run directory.")
+
     if config.load_model != "":
         if checkpoint_path is None or loaded_run_dir is None:
             loaded_run_dir, checkpoint_path = resolve_checkpoint_path(
@@ -1622,6 +1646,8 @@ def _train_impl(config: TrainConfig):
             )
         print(f"Loading checkpoint from: {checkpoint_path}")
         checkpoint = load_pickle(checkpoint_path)
+        if not refit_only:
+            validate_actor_checkpoint(checkpoint)
         trainer.load_state_dict(checkpoint)
 
     def _progress_state():
@@ -1631,6 +1657,7 @@ def _train_impl(config: TrainConfig):
         return trainer.state_dict()
 
     def _load_progress_state(payload):
+        validate_actor_checkpoint(payload)
         trainer.load_state_dict(payload)
 
     def _training_timestep():
@@ -1701,6 +1728,7 @@ def _train_impl(config: TrainConfig):
         actor_state = trainer.make_initial_actor_state()
         loaded_checkpoint_for_log = str(loaded_run_dir / "checkpoint.pkl")
 
+        refit_np_state, refit_py_state = np.random.get_state(), random.getstate()
         refit_actor_state, refit_log = trainer.fit_actor(
             replay_buffer=replay_buffer,
             actor_state=actor_state,
@@ -1733,6 +1761,21 @@ def _train_impl(config: TrainConfig):
             wandb.save(str(actor_refit_dir / "refit_config.yaml"), policy="now")
 
         print("---------------------------------------")
+        if trainer.actor_critic_aggregation == "both":
+            np.random.set_state(refit_np_state)
+            random.setstate(refit_py_state)
+            min_dir = actor_refit_dir / "min"
+            min_dir.mkdir(parents=True, exist_ok=True)
+            min_state, min_log = trainer.fit_actor(
+                replay_buffer=replay_buffer, actor_state=trainer.make_initial_actor_state(),
+                steps=config.max_timesteps, batch_size=config.batch_size,
+                eval_env=env, eval_episodes=config.n_episodes, eval_seed=config.seed,
+                eval_interval=config.eval_freq, prefix="actor_refit/min", save_dir=min_dir,
+                log_wandb=config.log_wandb, aggregation="min",
+                log_extra={"loaded_checkpoint": loaded_checkpoint_for_log},
+            )
+            save_pickle(min_dir / "final_actor.pkl", serialization.to_state_dict(min_state.params))
+            save_logs_npz([{"loaded_checkpoint": loaded_checkpoint_for_log, **min_log}], str(min_dir / "fit_eval_logs.npz"))
         print("Actor refit finished")
         print(f"Saved final actor to: {actor_refit_dir / 'final_actor.pkl'}")
         print(f"Saved fit logs to:    {actor_refit_dir / 'fit_eval_logs.npz'}")
@@ -1771,6 +1814,25 @@ def _train_impl(config: TrainConfig):
                     "eval/success_rate": success_rate,
                     "eval/success_std": success_std,
                 }
+                primary = trainer.primary_agg
+                if trainer.actor_critic_aggregation == "both":
+                    eval_log.update({f"eval/{primary}/" + k[5:]: v for k, v in list(eval_log.items()) if k.startswith("eval/")})
+                    np_state, py_state = np.random.get_state(), random.getstate()
+                    try:
+                        scores, successes = trainer.eval_actor(env, trainer.min_actor_state.params, config.n_episodes, config.seed)
+                        norm_mean, norm_std = mean_std_or_nan(normalize_episode_scores(env, scores))
+                        succ_mean, succ_std = mean_std_or_nan(successes)
+                        eval_log.update({
+                            "eval/min/reward_mean": float(np.mean(scores)),
+                            "eval/min/reward_std": float(np.std(scores)),
+                            "eval/min/d4rl_normalized_score_mean": norm_mean,
+                            "eval/min/d4rl_normalized_score_std": norm_std,
+                            "eval/min/success_rate": succ_mean,
+                            "eval/min/success_std": succ_std,
+                        })
+                    finally:
+                        np.random.set_state(np_state)
+                        random.setstate(py_state)
                 upsert_eval_log(eval_logs, eval_log)
     
                 print(
