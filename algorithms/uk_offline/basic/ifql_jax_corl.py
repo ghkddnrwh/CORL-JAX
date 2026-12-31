@@ -1,4 +1,15 @@
-# IFQL with original IQL Q/V updates and IFQL behavioral flow.
+# IFQL-JAX-CORL: CORL IQL Q/V updates with IFQL behavioral flow actor.
+# Q/V losses mirror the provided IQL code; checkpointing,
+# hyperparameter merging, logging, and path handling follow the CDAF_JAX style.
+#
+# Current plumbing:
+#   - Explicit mode switch: mode="train" or mode="refit".
+#   - Refit mode uses shared schedule fields:
+#       max_timesteps -> actor-only refit steps
+#       batch_size    -> actor-only refit batch size
+#       eval_freq     -> actor-only refit evaluation interval
+#   - No backward-compatibility aliases for old refit_* keys.
+
 import copy
 import os
 import pickle
@@ -7,7 +18,7 @@ import sys
 import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Sequence, Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union, Sequence
 
 import gym
 import jax
@@ -80,11 +91,8 @@ from algorithms.uk_offline.common.checkpointing import (
 TensorBatch = Dict[str, jnp.ndarray]
 
 ALGORITHM_NAME = "IFQL-JAX-CORL"
-ALGORITHM_FULL_NAME = "Implicit Flow Q-Learning (IQL backbone)"
+ALGORITHM_FULL_NAME = "Implicit Flow Q-Learning with CORL IQL critics"
 
-EXP_ADV_MAX = 100.0
-LOG_STD_MIN = -20.0
-LOG_STD_MAX = 2.0
 
 
 @dataclass
@@ -98,9 +106,7 @@ class TrainConfig:
     #   mode="train": evaluate pi every eval_freq joint Q/V/pi training steps.
     #   mode="refit": evaluate pi every eval_freq actor-only refit steps.
     eval_freq: int = int(25e3)
-    n_episodes: int = 50
-    eval_seed: int = 42
-    eval_at_first_step: bool = True
+    n_episodes: int = 10
 
     # Shared by both modes:
     #   mode="train": number of joint Q/V/pi training steps.
@@ -110,7 +116,7 @@ class TrainConfig:
     checkpoints_path: Optional[str] = None
     load_model: str = ""
     mode: str = "train"  # one of: train, refit. refit loads Q/V and trains only pi.
-    hyperparams_path: Optional[str] = "hyperparams/ifql_jax.yml"
+    hyperparams_path: Optional[str] = "hyperparams/ifql_jax_corl.yml"
     use_hyperparams: bool = True
 
     # Dataset
@@ -121,11 +127,7 @@ class TrainConfig:
     #   mode="refit": minibatch size for actor-only refit updates.
     batch_size: int = 256
 
-    normalize_states: bool = True
-    action_clip_eps: Optional[float] = None
-    frame_stack: Optional[int] = None
-    p_aug: Optional[float] = None
-    encoder: Optional[str] = None
+    normalize: bool = True
     normalize_reward: bool = False
 
     # IQL
@@ -135,21 +137,16 @@ class TrainConfig:
     hard_target_update_freq: int = 100  # Q updates between hard target copies
     num_samples: int = 32
     flow_steps: int = 10
-    actor_hidden_dims: Optional[Tuple[int, ...]] = None
     actor_layer_norm: bool = False
-    expectile: float = 0.9
-    lr: Optional[float] = None
-    actor_learning_rate: float = 3e-4
-    critic_learning_rate: float = 3e-4
-    hidden_dim: int = 512
-    actor_n_hiddens: int = 4
-    critic_n_hiddens: int = 4
-    value_hidden_dims: Optional[Tuple[int, ...]] = None
-    layer_norm: bool = True  # YAML compatibility; CORL Q/V remain ReLU without LN
-    critic_ln: bool = True  # YAML compatibility
-    actor_ln: bool = False
+    iql_tau: float = 0.7
+    vf_lr: float = 3e-4
+    qf_lr: float = 3e-4
+    actor_lr: float = 3e-4
+    hidden_dim: int = 256
+    n_hidden: int = 2
     num_critics: int = 2
-    q_agg: str = "min"  # min, mean, both; action selection only
+    critic_aggregation: str = "min"  # "min" or "mean" for the V expectile target
+    q_agg: str = "min"  # "min", "mean", or "both" for evaluation-time candidate ranking
 
     # Standalone actor refit output directory.
     # Refit reuses the shared training schedule fields above:
@@ -197,16 +194,14 @@ def validate_config(config: TrainConfig) -> None:
         "hard_target_update_freq must be a positive integer"
     )
     assert config.num_samples > 0 and config.flow_steps > 0
-    for dims in (config.actor_hidden_dims, config.value_hidden_dims):
-        assert dims is None or (dims and all(isinstance(d, int) and d > 0 for d in dims))
-    assert 0 <= config.expectile <= 1
-    assert config.actor_learning_rate > 0 and config.critic_learning_rate > 0
-    assert config.lr is None or config.lr > 0
-    assert config.action_clip_eps is None or 0 <= config.action_clip_eps < 1
+    assert config.iql_tau >= 0.0 and config.iql_tau <= 1.0
     assert config.hidden_dim > 0
-    assert config.actor_n_hiddens > 0 and config.critic_n_hiddens > 0
+    assert config.n_hidden > 0
     assert config.num_critics > 0
-    assert config.q_agg in ("min", "mean", "both"), "q_agg must be min, mean or both"
+    assert config.critic_aggregation in ("min", "mean"), "critic_aggregation must be min or mean"
+    assert config.q_agg in ("min", "mean", "both"), (
+        "q_agg must be min, mean or both"
+    )
     assert config.actor_refit_dir_name != ""
     if config.mode == "refit":
         assert config.load_model != "", "mode='refit' requires --load_model"
@@ -226,8 +221,6 @@ def _cli_overridden_fields(argv: Optional[List[str]] = None) -> set:
 
 def _coerce_hparam_value(value: Any) -> Any:
     # YAML often loads !!float 1e6 as float, but step counts should be ints in this script.
-    if isinstance(value, list):
-        return tuple(value)
     if isinstance(value, float) and value.is_integer():
         return int(value)
     return value
@@ -261,14 +254,7 @@ def apply_env_hyperparams(config: TrainConfig) -> TrainConfig:
 
     env_hyperparams = all_hyperparams[config.env] or {}
     cli_overrides = _cli_overridden_fields()
-    aliases = {"n_timesteps": "max_timesteps", "iql_tau": "expectile", "normalize": "normalize_states"}
-    if "actor_hidden_dims" not in cli_overrides and {"hidden_dim", "actor_n_hiddens"} & cli_overrides:
-        cli_overrides.add("actor_hidden_dims")
-    if "value_hidden_dims" not in cli_overrides and {"hidden_dim", "critic_n_hiddens"} & cli_overrides:
-        cli_overrides.add("value_hidden_dims")
-    if "actor_ln" in cli_overrides and "actor_layer_norm" not in cli_overrides:
-        config.actor_layer_norm = config.actor_ln
-        cli_overrides.add("actor_layer_norm")
+    aliases = {"n_timesteps": "max_timesteps"}
     config_fields = set(TrainConfig.__dataclass_fields__.keys())
     applied, skipped_unknown, skipped_cli = [], [], []
     applied_fields = set()
@@ -683,13 +669,14 @@ class ActorVectorField(nn.Module):
 
 
 class QFunction(nn.Module):
-    hidden_dims: Tuple[int, ...] = (256, 256)
+    hidden_dim: int = 256
+    n_hidden: int = 2
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
         x = jnp.concatenate([state, action], axis=-1)
-        for width in self.hidden_dims:
-            x = nn.Dense(width)(x)
+        for _ in range(self.n_hidden):
+            x = nn.Dense(self.hidden_dim)(x)
             x = nn.relu(x)
         x = nn.Dense(1)(x)
         return jnp.squeeze(x, axis=-1)
@@ -703,14 +690,16 @@ class TwinQ(nn.Module):
     value of 2, the parameter names remain ``q1`` and ``q2`` as before.
     """
 
-    hidden_dims: Tuple[int, ...] = (256, 256)
+    hidden_dim: int = 256
+    n_hidden: int = 2
     num_critics: int = 2
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
         qs = [
             QFunction(
-                hidden_dims=self.hidden_dims,
+                hidden_dim=self.hidden_dim,
+                n_hidden=self.n_hidden,
                 name=f"q{i + 1}",
             )(state, action)
             for i in range(self.num_critics)
@@ -725,24 +714,25 @@ def aggregate_critic_qs(qs: jnp.ndarray, aggregation: str) -> jnp.ndarray:
         return jnp.min(qs, axis=0)
     if aggregation == "mean":
         return jnp.mean(qs, axis=0)
-    raise ValueError(f"Unsupported q_agg: {aggregation}")
+    raise ValueError(f"Unsupported critic_aggregation: {aggregation}")
 
 
 class ValueFunction(nn.Module):
-    hidden_dims: Tuple[int, ...] = (256, 256)
+    hidden_dim: int = 256
+    n_hidden: int = 2
 
     @nn.compact
     def __call__(self, state: jnp.ndarray) -> jnp.ndarray:
         x = state
-        for width in self.hidden_dims:
-            x = nn.Dense(width)(x)
+        for _ in range(self.n_hidden):
+            x = nn.Dense(self.hidden_dim)(x)
             x = nn.relu(x)
         x = nn.Dense(1)(x)
         return jnp.squeeze(x, axis=-1)
 
 
 @struct.dataclass
-class IFQLState:
+class IQLState:
     total_it: jnp.ndarray
     q_params: Any
     q_target_params: Any
@@ -761,10 +751,10 @@ class ActorState:
     key: jnp.ndarray
 
 
-class IFQLJAX:
-    """Implicit Q-Learning in JAX/Flax.
+class IFQLJAXCORL:
+    """IFQL flow actor with unchanged CORL IQL Q/V updates.
 
-    The value, Q, and actor update equations mirror the provided PyTorch IQL code.
+    The value and Q updates mirror the provided IQL code.
     Experiment-management code follows the CDAF_JAX file style.
     """
 
@@ -783,13 +773,14 @@ class IFQLJAX:
         hard_target_update_freq: int = 100,
         num_samples: int = 32,
         flow_steps: int = 10,
-        actor_hidden_dims: Tuple[int, ...] = (512, 512, 512, 512),
         actor_layer_norm: bool = False,
         iql_tau: float = 0.7,
-        value_hidden_dims: Tuple[int, ...] = (256, 256),
+        hidden_dim: int = 256,
+        n_hidden: int = 2,
         num_critics: int = 2,
         seed: int = 0,
         device: Any = None,
+        critic_aggregation: str = "min",
         q_agg: str = "min",
     ):
         self.max_action = max_action
@@ -805,35 +796,47 @@ class IFQLJAX:
         if num_samples <= 0 or flow_steps <= 0:
             raise ValueError("num_samples and flow_steps must be positive")
         self.iql_tau = iql_tau
-        self.value_hidden_dims = tuple(value_hidden_dims)
+        self.hidden_dim = int(hidden_dim)
+        self.n_hidden = int(n_hidden)
         self.num_critics = int(num_critics)
+        self.critic_aggregation = critic_aggregation
         self.q_agg = q_agg
         self.primary_agg = "mean" if self.q_agg == "both" else self.q_agg
         self.device = device if device is not None else jax.devices()[0]
 
-        if not self.value_hidden_dims or any(d <= 0 for d in self.value_hidden_dims):
-            raise ValueError("value_hidden_dims must be positive")
+        if self.hidden_dim <= 0:
+            raise ValueError("hidden_dim must be > 0")
+        if self.n_hidden <= 0:
+            raise ValueError("n_hidden must be > 0")
         if self.num_critics <= 0:
             raise ValueError("num_critics must be > 0")
         if self.target_update_mode not in ("soft", "hard"):
             raise ValueError("target_update_mode must be 'soft' or 'hard'")
         if not isinstance(self.hard_target_update_freq, int) or self.hard_target_update_freq <= 0:
             raise ValueError("hard_target_update_freq must be a positive integer")
+        if self.critic_aggregation not in ("min", "mean"):
+            raise ValueError("critic_aggregation must be 'min' or 'mean'")
         if self.q_agg not in ("min", "mean", "both"):
             raise ValueError("q_agg must be min, mean or both")
 
         self.actor_def = ActorVectorField(
-            hidden_dims=tuple(actor_hidden_dims), action_dim=action_dim,
-            layer_norm=actor_layer_norm,
+            hidden_dims=(self.hidden_dim,) * self.n_hidden,
+            action_dim=action_dim, layer_norm=actor_layer_norm,
         )
         self.q_def = TwinQ(
-            hidden_dims=self.value_hidden_dims,
+            hidden_dim=self.hidden_dim,
+            n_hidden=self.n_hidden,
             num_critics=self.num_critics,
         )
-        self.v_def = ValueFunction(hidden_dims=self.value_hidden_dims)
+        self.v_def = ValueFunction(hidden_dim=self.hidden_dim, n_hidden=self.n_hidden)
 
         self.q_tx = optax.adam(qf_lr)
         self.v_tx = optax.adam(vf_lr)
+        actor_lr_schedule = optax.cosine_decay_schedule(
+            init_value=actor_lr,
+            decay_steps=self.max_steps,
+            alpha=0.0,
+        )
         self.actor_tx = optax.adam(actor_lr)
 
         key = jax.random.PRNGKey(seed)
@@ -849,7 +852,7 @@ class IFQLJAX:
         self.initial_actor_opt_state = self.actor_tx.init(actor_params)
         self.initial_actor_key = actor_key
 
-        self.state = IFQLState(
+        self.state = IQLState(
             total_it=jnp.asarray(0, dtype=jnp.int32),
             q_params=q_params,
             q_target_params=copy.deepcopy(q_params),
@@ -865,18 +868,17 @@ class IFQLJAX:
         self.initial_actor_params = tree_to_device(self.initial_actor_params, self.device)
         self.initial_actor_opt_state = tree_to_device(self.initial_actor_opt_state, self.device)
         self.initial_actor_key = tree_to_device(self.initial_actor_key, self.device)
+        self._samplers = {agg: self._build_sampler(agg) for agg in ("min", "mean")}
         self._train_step = self._build_train_step()
         self._actor_refit_step = self._build_actor_refit_step()
-        self._sample_action = self._build_sample_action()
 
-    def _flow_loss(self, actor_params, observations, actions, rng):
-        _, x_rng, t_rng = jax.random.split(rng, 3)
-        x_0 = jax.random.normal(x_rng, actions.shape)
-        t = jax.random.uniform(t_rng, (actions.shape[0], 1))
-        x_t = (1 - t) * x_0 + t * actions
-        vel = actions - x_0
-        pred = self.actor_def.apply({"params": actor_params}, observations, x_t, t)
-        return jnp.mean((pred - vel) ** 2)
+    def _flow_loss(self, params, observations, actions, key):
+        x_key, t_key = jax.random.split(key)
+        x0 = jax.random.normal(x_key, actions.shape)
+        t = jax.random.uniform(t_key, (actions.shape[0], 1))
+        xt = (1 - t) * x0 + t * actions
+        pred = self.actor_def.apply({"params": params}, observations, xt, t)
+        return jnp.mean((pred - (actions - x0)) ** 2)
 
     def _build_train_step(self):
         q_apply = self.q_def.apply
@@ -890,9 +892,10 @@ class IFQLJAX:
         hard_target_update_freq = self.hard_target_update_freq
         iql_tau = self.iql_tau
         num_critics = self.num_critics
+        critic_aggregation = self.critic_aggregation
 
         @jax.jit
-        def train_step(state: IFQLState, batch: TensorBatch):
+        def train_step(state: IQLState, batch: TensorBatch):
             total_it = state.total_it + jnp.asarray(1, dtype=jnp.int32)
             observations = batch["observations"]
             actions = batch["actions"]
@@ -905,7 +908,7 @@ class IFQLJAX:
             next_v = v_apply({"params": state.v_params}, next_observations)
             target_q_for_backup = rewards + (1.0 - dones) * discount * next_v
             target_qs = q_apply({"params": state.q_target_params}, observations, actions)
-            target_q_for_v = jnp.min(target_qs, axis=0)
+            target_q_for_v = aggregate_critic_qs(target_qs, critic_aggregation)
             def v_loss_fn(v_params):
                 v = v_apply({"params": v_params}, observations)
                 value_adv = jax.lax.stop_gradient(target_q_for_v) - v
@@ -945,10 +948,13 @@ class IFQLJAX:
             actor_loss, actor_grads = jax.value_and_grad(self._flow_loss)(
                 state.actor_params, observations, actions, flow_key)
             actor_updates, actor_opt_state = actor_tx.update(
-                actor_grads, state.actor_opt_state, state.actor_params)
+                actor_grads,
+                state.actor_opt_state,
+                state.actor_params,
+            )
             actor_params = optax.apply_updates(state.actor_params, actor_updates)
 
-            new_state = IFQLState(
+            new_state = IQLState(
                 total_it=total_it,
                 q_params=q_params,
                 q_target_params=q_target_params,
@@ -983,26 +989,24 @@ class IFQLJAX:
         self.state = new_state
         return {key: float(jax.device_get(value)) for key, value in log_dict.items()}
 
-    def _build_sample_action(self):
-        from functools import partial
-        @partial(jax.jit, static_argnames=("aggregation",))
-        def sample(actor_params, q_params, observation, key, aggregation):
-            action_seed, _ = jax.random.split(key)
-            actions = jax.random.normal(action_seed, (self.num_samples, self.action_dim))
+    def _build_sampler(self, aggregation):
+        @jax.jit
+        def sample(actor_params, q_params, observation, key):
             obs = jnp.repeat(observation[None, :], self.num_samples, axis=0)
+            actions = jax.random.normal(key, (self.num_samples, self.action_dim))
             for i in range(self.flow_steps):
                 t = jnp.full((self.num_samples, 1), i / self.flow_steps)
-                vel = self.actor_def.apply({"params": actor_params}, obs, actions, t, is_encoded=True)
+                vel = self.actor_def.apply({"params": actor_params}, obs, actions, t)
                 actions = actions + vel / self.flow_steps
-            actions = jnp.clip(actions, -1, 1) * self.max_action
+            actions = jnp.clip(actions, -self.max_action, self.max_action)
             qs = self.q_def.apply({"params": q_params}, obs, actions)
             return actions[jnp.argmax(aggregate_critic_qs(qs, aggregation))]
         return sample
 
     def actor_act(self, actor_params, state, key, aggregation=None):
-        observation = tree_to_device(jnp.asarray(state, dtype=jnp.float32), self.device)
-        action = self._sample_action(actor_params, self.state.q_params, observation,
-                                     key, aggregation or self.primary_agg)
+        aggregation = aggregation or self.primary_agg
+        action = self._samplers[aggregation](actor_params, self.state.q_params,
+            tree_to_device(jnp.asarray(state, dtype=jnp.float32), self.device), key)
         return np.asarray(jax.device_get(action))
 
     def eval_actor(
@@ -1013,9 +1017,9 @@ class IFQLJAX:
         seed: int,
         aggregation: Optional[str] = None,
     ) -> Tuple[np.ndarray, np.ndarray]:
-        key = tree_to_device(jax.random.PRNGKey(seed), self.device)
         episode_rewards = []
         episode_successes = []
+        key = jax.random.PRNGKey(seed)
         for episode_idx in range(n_episodes):
             state, done = reset_env(env, seed=seed if episode_idx == 0 else None), False
             episode_reward = 0.0
@@ -1037,13 +1041,13 @@ class IFQLJAX:
 
     def _build_actor_refit_step(self):
         @jax.jit
-        def step(actor_state, iql_state, batch):
+        def actor_refit_step(actor_state, iql_state, batch):
             key, flow_key = jax.random.split(actor_state.key)
-            loss, grads = jax.value_and_grad(self._flow_loss)(
-                actor_state.params, batch["observations"], batch["actions"], flow_key)
+            loss, grads = jax.value_and_grad(self._flow_loss)(actor_state.params,
+                batch["observations"], batch["actions"], flow_key)
             updates, opt_state = self.actor_tx.update(grads, actor_state.opt_state, actor_state.params)
             return ActorState(optax.apply_updates(actor_state.params, updates), opt_state, key), {"loss": loss}
-        return step
+        return actor_refit_step
 
     def make_initial_actor_state(self) -> ActorState:
         return tree_to_device(
@@ -1152,36 +1156,26 @@ class IFQLJAX:
                     actor_state.params,
                     n_episodes=eval_episodes,
                     seed=eval_seed,
-                    aggregation=aggregation,
                 )
                 np.random.set_state(eval_np_state)
                 random.setstate(eval_py_state)
-                if self.q_agg == "both" and aggregation is None:
-                    try:
-                        min_scores, min_successes = self.eval_actor(
-                            eval_env, actor_state.params, eval_episodes, eval_seed,
-                            aggregation="min",
-                        )
-                        min_norm, min_norm_std = mean_std_or_nan(normalize_episode_scores(eval_env, min_scores))
-                        min_success, min_success_std = mean_std_or_nan(min_successes)
-                        for name, value in {
-                            "reward_mean": float(np.mean(min_scores)),
-                            "reward_std": float(np.std(min_scores)),
-                            "d4rl_normalized_score_mean": min_norm,
-                            "d4rl_normalized_score_std": min_norm_std,
-                            "success_rate": min_success,
-                            "success_std": min_success_std,
-                        }.items():
-                            refit_log.setdefault(f"{prefix}/min/{name}", []).append(value)
-                    finally:
-                        np.random.set_state(eval_np_state)
-                        random.setstate(eval_py_state)
                 normalized_eval_scores = normalize_episode_scores(eval_env, eval_scores)
 
                 eval_score_mean = float(np.mean(eval_scores))
                 eval_score_std = float(np.std(eval_scores))
                 normalized_eval_score_mean, normalized_eval_score_std = mean_std_or_nan(normalized_eval_scores)
                 success_rate, success_std = mean_std_or_nan(eval_successes)
+
+                if self.q_agg == "both":
+                    try:
+                        min_scores, min_successes = self.eval_actor(
+                            eval_env, actor_state.params, eval_episodes, eval_seed,
+                            aggregation="min")
+                    finally:
+                        np.random.set_state(eval_np_state)
+                        random.setstate(eval_py_state)
+                    refit_log[f"{prefix}/min/final_score_mean"] = float(np.mean(min_scores))
+                    refit_log[f"{prefix}/min/final_success_rate"] = mean_std_or_nan(min_successes)[0]
 
                 refit_log[f"{prefix}/inner_eval_steps"].append(int(fit_step))
                 refit_log[f"{prefix}/inner_score_mean"].append(eval_score_mean)
@@ -1217,6 +1211,7 @@ class IFQLJAX:
 
                 print(
                     f"[{prefix}:flow_matching] step {fit_step}/{steps}: "
+                    f"loss={step_log['loss']:.4f}, "
                     f"eval_mean={eval_score_mean:.3f}, eval_std={eval_score_std:.3f}, "
                     f"d4rl_normalized_mean={normalized_eval_score_mean:.3f}, "
                     f"d4rl_normalized_std={normalized_eval_score_std:.3f}, "
@@ -1227,15 +1222,18 @@ class IFQLJAX:
 
     def state_dict(self) -> Dict[str, Any]:
         return {
-            "ifql_state": serialization.to_state_dict(self.state),
+            "iql_state": serialization.to_state_dict(self.state),
             "q_agg": self.q_agg,
             "initial_actor_params": serialization.to_state_dict(self.initial_actor_params),
             "initial_actor_opt_state": serialization.to_state_dict(self.initial_actor_opt_state),
             "initial_actor_key": serialization.to_state_dict(self.initial_actor_key),
+            "algorithm": ALGORITHM_NAME,
         }
 
     def load_state_dict(self, state_dict: Dict[str, Any]):
-        self.state = serialization.from_state_dict(self.state, state_dict["ifql_state"])
+        if state_dict.get("algorithm") != ALGORITHM_NAME:
+            raise ValueError("Expected IFQL-JAX-CORL checkpoint")
+        self.state = serialization.from_state_dict(self.state, state_dict["iql_state"])
         if "initial_actor_params" in state_dict:
             self.initial_actor_params = serialization.from_state_dict(
                 self.initial_actor_params,
@@ -1272,7 +1270,7 @@ def resolve_checkpoint_path(
     run_name: Optional[str] = None,
     seed: Optional[int] = None,
 ) -> Tuple[Path, Path]:
-    """Return (run_dir, checkpoint_path) for a saved IFQL-JAX-CORL checkpoint.
+    """Return (run_dir, checkpoint_path) for a saved IQL-JAX checkpoint.
 
     Supported load_model formats:
 
@@ -1450,7 +1448,7 @@ def _train_impl(config: TrainConfig):
             current_config=current_config_dict,
             default_config=asdict(TrainConfig()),
             max_timesteps=int(config.max_timesteps),
-            checkpoint_type="ifql_jax_corl_constant_lr_training_progress",
+            checkpoint_type="ifql_jax_corl_training_progress",
             identity_ignored_fields=DEFAULT_IDENTITY_IGNORED_FIELDS,
             checkpoint_version=2,
             accepted_checkpoint_versions=(1, 2),
@@ -1473,12 +1471,6 @@ def _train_impl(config: TrainConfig):
             f"got observation_space={env.observation_space}, action_space={env.action_space}."
         )
 
-    if config.encoder is not None or config.frame_stack is not None or config.p_aug is not None:
-        raise NotImplementedError("CORL backbone supports vector observations only; encoder/frame_stack/p_aug are unsupported.")
-    if config.layer_norm or config.critic_ln:
-        print("CORL Q/V retain ReLU without LayerNorm; layer_norm and critic_ln are compatibility fields.")
-    if config.action_clip_eps is not None:
-        dataset["actions"] = np.clip(dataset["actions"], -1 + config.action_clip_eps, 1 - config.action_clip_eps)
     state_dim = env.observation_space.shape[0]
     action_dim = env.action_space.shape[0]
 
@@ -1487,7 +1479,7 @@ def _train_impl(config: TrainConfig):
     elif config.normalize_reward:
         print("Skipping D4RL reward normalization for non-D4RL dataset.")
 
-    if config.normalize_states:
+    if config.normalize:
         state_mean, state_std = compute_mean_std(dataset["observations"], eps=1e-3)
     else:
         state_mean, state_std = 0, 1
@@ -1515,38 +1507,30 @@ def _train_impl(config: TrainConfig):
     print(f"{run_mode_name} {ALGORITHM_NAME}, Env: {config.env}, Seed: {seed}")
     print("---------------------------------------")
 
-    cli = _cli_overridden_fields()
-    actor_lr = config.actor_learning_rate if "actor_learning_rate" in cli or config.lr is None else config.lr
-    critic_lr = config.critic_learning_rate if "critic_learning_rate" in cli or config.lr is None else config.lr
-    actor_dims = tuple(config.actor_hidden_dims or (config.hidden_dim,) * config.actor_n_hiddens)
-    value_dims = tuple(config.value_hidden_dims or (config.hidden_dim,) * config.critic_n_hiddens)
-    trainer = IFQLJAX(
+    trainer = IFQLJAXCORL(
         max_action=max_action,
         state_dim=state_dim,
         action_dim=action_dim,
         max_steps=max(int(config.max_timesteps), 1),
-        qf_lr=critic_lr,
-        vf_lr=critic_lr,
-        actor_lr=actor_lr,
+        qf_lr=config.qf_lr,
+        vf_lr=config.vf_lr,
+        actor_lr=config.actor_lr,
         discount=config.discount,
         tau=config.tau,
         target_update_mode=config.target_update_mode,
         hard_target_update_freq=config.hard_target_update_freq,
         num_samples=config.num_samples,
         flow_steps=config.flow_steps,
-        actor_hidden_dims=actor_dims,
         actor_layer_norm=config.actor_layer_norm,
-        iql_tau=config.expectile,
-        value_hidden_dims=value_dims,
+        iql_tau=config.iql_tau,
+        hidden_dim=config.hidden_dim,
+        n_hidden=config.n_hidden,
         num_critics=config.num_critics,
+        critic_aggregation=config.critic_aggregation,
         q_agg=config.q_agg,
         seed=seed,
         device=jax_device,
     )
-
-    def validate_actor_checkpoint(payload):
-        if "ifql_state" not in payload:
-            raise ValueError("Expected an IQL-backbone flow checkpoint.")
 
     if config.load_model != "":
         if checkpoint_path is None or loaded_run_dir is None:
@@ -1557,8 +1541,6 @@ def _train_impl(config: TrainConfig):
             )
         print(f"Loading checkpoint from: {checkpoint_path}")
         checkpoint = load_pickle(checkpoint_path)
-        if not refit_only:
-            validate_actor_checkpoint(checkpoint)
         trainer.load_state_dict(checkpoint)
 
     def _progress_state():
@@ -1568,7 +1550,6 @@ def _train_impl(config: TrainConfig):
         return trainer.state_dict()
 
     def _load_progress_state(payload):
-        validate_actor_checkpoint(payload)
         trainer.load_state_dict(payload)
 
     def _training_timestep():
@@ -1647,7 +1628,7 @@ def _train_impl(config: TrainConfig):
             batch_size=config.batch_size,
             eval_env=env,
             eval_episodes=config.n_episodes,
-            eval_seed=config.eval_seed,
+            eval_seed=config.seed,
             eval_interval=config.eval_freq,
             prefix="actor_refit",
             save_dir=actor_refit_dir,
@@ -1679,7 +1660,7 @@ def _train_impl(config: TrainConfig):
         return
 
     def _evaluation_required(step):
-        return (config.eval_at_first_step and int(step) == 1) or evaluation_is_due(int(step), int(config.eval_freq)) or int(step) == config.max_timesteps
+        return evaluation_is_due(int(step), int(config.eval_freq))
 
     try:
         for t in range(start_timestep, int(config.max_timesteps)):
@@ -1689,13 +1670,13 @@ def _train_impl(config: TrainConfig):
             if config.log_wandb and (t + 1) % config.log_every == 0:
                 _wandb_log(log_dict, int(jax.device_get(trainer.state.total_it)))
     
-            if _evaluation_required(t + 1):
+            if (t + 1) % config.eval_freq == 0:
                 print(f"Time steps: {t + 1}")
                 eval_scores, eval_successes = trainer.eval_actor(
                     env,
                     trainer.state.actor_params,
                     n_episodes=config.n_episodes,
-                    seed=config.eval_seed,
+                    seed=config.seed,
                 )
                 normalized_eval_scores = normalize_episode_scores(env, eval_scores)
                 normalized_eval_score_mean, normalized_eval_score_std = mean_std_or_nan(normalized_eval_scores)
@@ -1715,7 +1696,7 @@ def _train_impl(config: TrainConfig):
                     eval_log.update({f"eval/{primary}/" + k[5:]: v for k, v in list(eval_log.items()) if k.startswith("eval/")})
                     np_state, py_state = np.random.get_state(), random.getstate()
                     try:
-                        scores, successes = trainer.eval_actor(env, trainer.state.actor_params, config.n_episodes, config.eval_seed, aggregation="min")
+                        scores, successes = trainer.eval_actor(env, trainer.state.actor_params, config.n_episodes, config.seed, aggregation="min")
                         norm_mean, norm_std = mean_std_or_nan(normalize_episode_scores(env, scores))
                         succ_mean, succ_std = mean_std_or_nan(successes)
                         eval_log.update({

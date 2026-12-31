@@ -16,7 +16,23 @@ def render(env):
         for r in csv.DictReader(f):
             assert int(r['count'])==4
             groups.setdefault(r['group'],[]).append(tuple(float(r[k]) for k in ('step','mean','std')))
-    high,low=(7.25,-5.3) if env=='scene' else (6.05,-4.15)
+    limits=[scale(m+sign*s) for data in groups.values() for _,m,s in data for sign in (-1,1)]
+    low,high=min(0,min(limits)),max(0,max(limits))
+    pad=.06*(high-low)
+    low,high=low-pad,high+pad
+    if low > -3.4 and high < 3.4:
+        ticks=[(v,str(v).replace('-', '−')) for v in range(-1000,1001,100)
+               if low+.05 < scale(v) < high-.05]
+    else:
+        ticks=[(0,'0')]
+        for sign in (-1,1):
+            for exponent in range(3,18):
+                v=sign*10**exponent
+                if low+.1 < scale(v) < high-.1:
+                    ticks.append((v,exponent))
+    ticks.sort()
+    if len(ticks)>10:
+        ticks=[t for t in ticks if t[0]==0 or t[1]%2==1]
     def X(t):return 36+189*t/1e6
     def Y(v):return 34+109*(high-scale(v))/(high-low)
     svg=['<svg xmlns="http://www.w3.org/2000/svg" width="230.679pt" height="168.052pt" viewBox="0 0 230.679 168.052">',
@@ -33,14 +49,14 @@ def render(env):
         label(x,154,f'{j/5:.1f}')
     label(130,165,'Training steps (millions)',9)
     label(10,89,'V',10,extra='font-style="italic" transform="rotate(-90 10 89)"')
-    for k in ([-5,-4,-3,0,3,4,5,6,7] if env=='scene' else [-3,0,3,4,5,6]):
-        y=Y(math.copysign(10**abs(k),k) if k else 0)
+    for value,k in ticks:
+        y=Y(value)
         line(33,y,36,y)
-        if k:
-            label(27.5,y+2.6,('−' if k<0 else '')+'10',8,'end')
-            label(27.6,y-1,str(abs(k)),5.8,'start')
+        if isinstance(k,int):
+            label(27.5,y+2.6,('−' if value<0 else '')+'10',8,'end')
+            label(27.6,y-1,str(k),5.8,'start')
         else:
-            label(31,y+2.6,'0',8,'end')
+            label(31,y+2.6,k,8,'end')
     line(36,Y(0),225,Y(0),'#a6afb5',.45)
     for i,group in enumerate(sorted(groups,key=lambda k:(float(k.split('-')[-1]),k.startswith('DD')))):
         alg,gamma=group.split('-gamma-')
@@ -65,5 +81,5 @@ def render(env):
     out.with_suffix('.svg').write_text('\n'.join(svg+['</svg>']))
     cairosvg.svg2pdf(url=str(out.with_suffix('.svg')),write_to=str(out.with_suffix('.pdf')))
 if __name__=='__main__':
-    for env in ['scene','antsoccer']:
-        render(env)
+    for path in sorted(ROOT.glob('*/*_v_mean_mean_std_symlog.csv')):
+        render(path.parent.name)
